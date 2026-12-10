@@ -11,6 +11,7 @@ import { db } from '@/configs/firebaseAssets.config'
 import { useNavigate } from 'react-router-dom'
 import SalesByCategories from './components/SalesByCategories'
 import SplineArea from './components/SplineArea'
+import EmbudoTalleres from './components/EmbudoTalleres'
 import SolversHero from './components/SolversHero'
 import './solversDashboard.css'
 import { useAppSelector } from '@/store'
@@ -2471,6 +2472,9 @@ const columns: ColumnDef<{
                         </TabContent>
 
                         <TabContent value="estadistico" className="h-full bg-gray-100 pb-3">
+                            <section className="mb-3">
+                                <EmbudoTalleres />
+                            </section>
                             <section className="grid grid-cols-3 gap-3 mb-3">
                                 <div className="col-span-2 sv-card rounded-3xl bg-white overflow-hidden flex flex-col">
                                     <div className="sv-head px-4 py-2 flex items-center justify-between">
