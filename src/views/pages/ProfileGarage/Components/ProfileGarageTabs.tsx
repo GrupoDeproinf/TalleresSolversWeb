@@ -1,3 +1,4 @@
+import { textoDias } from '@/utils/fechas'
 import type React from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Table as ReactTable } from '@tanstack/react-table'
@@ -407,9 +408,7 @@ export default function ProfileGarageTabs({
                                                         'Aprobado' && (
                                                         <>
                                                             <p>
-                                                                {diasRestantes ??
-                                                                    '---'}{' '}
-                                                                días restantes
+                                                                {textoDias(diasRestantes)}
                                                             </p>
                                                             <p>
                                                                 Fecha de
@@ -419,7 +418,7 @@ export default function ProfileGarageTabs({
                                                                         ? formatDate(
                                                                               subscription.fecha_fin,
                                                                           )
-                                                                        : 'Fecha no disponible'}
+                                                                        : 'Sin fecha de vencimiento'}
                                                                 </span>
                                                             </p>
                                                         </>

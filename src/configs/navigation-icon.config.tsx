@@ -36,6 +36,8 @@ import {
     HiOutlineViewGrid,
     HiOutlineCollection,
     HiOutlineInboxIn,
+    HiOutlineHome,
+    HiOutlineCog,
     HiOutlinePhone,
     HiOutlineDocumentSearch,
     HiOutlineStar,
@@ -110,6 +112,9 @@ const navigationIcon: NavigationIcons = {
     svPagos: <HiOutlineCreditCard />,
     svRegistros: <HiOutlineDocumentSearch />,
     svPuntuacion: <HiOutlineStar />,
+    svInicio: <HiOutlineHome />,
+    svActividad: <HiOutlineInboxIn />,
+    svConfiguracion: <HiOutlineCog />,
 }
 
 export default navigationIcon

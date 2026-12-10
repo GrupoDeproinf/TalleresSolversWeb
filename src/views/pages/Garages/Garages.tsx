@@ -86,6 +86,7 @@ import {
     getPrefixedDocumentNumber,
     getPrefixedDocumentPrefix,
 } from '@/utils/prefixedDocumentId'
+import { estadoPlan, ETIQUETA_ESTADO_PLAN, type EstadoPlan } from '@/utils/fechas'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import { guardarColaNegocios } from '@/utils/colaNegocios'
 import { whatsappUrlDe } from '@/utils/whatsapp'
@@ -191,10 +192,14 @@ const CIUDAD_FILTER_OPTIONS: { value: string; label: string }[] = [
     { value: 'Zulia', label: 'Zulia' },
 ]
 
-const PLAN_ESTADO_FILTER_OPTIONS: { value: '' | 'activo' | 'suspendido'; label: string }[] = [
+// Estado del plan (rediseño, fase 1): antes «sin plan», «sin fecha» y
+// «vencido» salían todos como SUSPENDIDO.
+const PLAN_ESTADO_FILTER_OPTIONS: { value: '' | EstadoPlan; label: string }[] = [
     { value: '', label: 'Todos (plan)' },
-    { value: 'activo', label: 'ACTIVO' },
-    { value: 'suspendido', label: 'SUSPENDIDO' },
+    { value: 'activo', label: ETIQUETA_ESTADO_PLAN.activo },
+    { value: 'vencido', label: ETIQUETA_ESTADO_PLAN.vencido },
+    { value: 'sinfecha', label: ETIQUETA_ESTADO_PLAN.sinfecha },
+    { value: 'sinplan', label: ETIQUETA_ESTADO_PLAN.sinplan },
 ]
 
 function getPlanNombreGarage(g: Garage): string {
@@ -203,14 +208,12 @@ function getPlanNombreGarage(g: Garage): string {
 }
 
 /** Vigencia del plan: fecha_fin >= ahora */
-function getPlanActividadKey(g: Garage): 'activo' | 'suspendido' {
-    const finMs = timestampLikeToMs(g.subscripcion_actual?.fecha_fin)
-    if (!finMs) return 'suspendido'
-    return finMs >= Date.now() ? 'activo' : 'suspendido'
+function getPlanActividadKey(g: Garage): EstadoPlan {
+    return estadoPlan(g.subscripcion_actual as { nombre?: unknown; fecha_fin?: unknown } | undefined)
 }
 
 function getPlanActividadLabel(g: Garage): string {
-    return getPlanActividadKey(g) === 'activo' ? 'ACTIVO' : 'SUSPENDIDO'
+    return ETIQUETA_ESTADO_PLAN[getPlanActividadKey(g)]
 }
 
 function formatGarageCreatedAtCell(g: Garage): string {
@@ -450,9 +453,12 @@ const Garages = () => {
     const [selectedPerson, setSelectedPerson] = useState<Garage | null>(null)
     const [showEliminados, setShowEliminados] = useState(false) // Estado para mostrar/ocultar talleres eliminados
     const [filterCiudad, setFilterCiudad] = useEstadoRecordado('Garages:ciudad', '')
-    const [filterPlanActividad, setFilterPlanActividad] = useEstadoRecordado<
-        '' | 'activo' | 'suspendido'
+    const [filterPlanActividadGuardado, setFilterPlanActividad] = useEstadoRecordado<
+        '' | EstadoPlan | 'suspendido'
     >('Garages:plan', '')
+    // «suspendido» es el valor que guardaban versiones anteriores: hoy es «vencido».
+    const filterPlanActividad =
+        filterPlanActividadGuardado === 'suspendido' ? 'vencido' : filterPlanActividadGuardado
     const [deleteMotivo, setDeleteMotivo] = useState('')
     const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false)
     const [bulkDeleteMotivo, setBulkDeleteMotivo] = useState('')
@@ -1863,10 +1869,7 @@ const Garages = () => {
                             }
                             onChange={(opt) => {
                                 setFilterPlanActividad(
-                                    (opt?.value ?? '') as
-                                        | ''
-                                        | 'activo'
-                                        | 'suspendido',
+                                    (opt?.value ?? '') as '' | EstadoPlan,
                                 )
                             }}
                             placeholder="Plan"

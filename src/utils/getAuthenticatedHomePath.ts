@@ -21,7 +21,7 @@ export function getAuthenticatedHomePath(
         return CERTIFIER_DASHBOARD_PATH
     }
     if (authority?.includes(SUPPORT)) {
-        return `${APP_PREFIX_PATH}/users`
+        return `${APP_PREFIX_PATH}/usuarios`
     }
     return appConfig.authenticatedEntryPath
 }

@@ -12,9 +12,7 @@ import { useNavigate } from 'react-router-dom'
 import SalesByCategories from './components/SalesByCategories'
 import SplineArea from './components/SplineArea'
 import EmbudoTalleres from './components/EmbudoTalleres'
-import SolversHero from './components/SolversHero'
 import './solversDashboard.css'
-import { useAppSelector } from '@/store'
 import { APP_PREFIX_PATH } from '@/constants/route.constant'
 import Pagination from '@/components/ui/Pagination'
 import {
@@ -1488,7 +1486,6 @@ const columns: ColumnDef<{
     }, [destacadoDetalleKind, engagementResumen])
 
     const talleresNuevosEnEspera = talleresStats.espera
-    const nombreUsuario = useAppSelector((state) => state.auth.user.userName)
 
     // Cada alerta del resumen diario lleva a la lista donde se atiende.
     const navigate = useNavigate()
@@ -1632,33 +1629,6 @@ const columns: ColumnDef<{
         responseMetrics.totalAtendidas > 0
             ? `${responseMetrics.averageMinutes.toFixed(1)} min`
             : '— min'
-
-    const resumenDiaItems = [
-        {
-            concepto: 'Negocios en espera de revisión',
-            valor: talleresNuevosEnEspera,
-            Icono: HiOutlineOfficeBuilding,
-            colorBadge: 'bg-blue-100 text-blue-700',
-            emptyMessage: 'Sin negocios en espera hoy',
-            activeMessage: 'Negocios por revisar hoy',
-        },
-        {
-            concepto: 'Pagos pendientes por validar',
-            valor: pagosPendientesValidar,
-            Icono: HiOutlineCreditCard,
-            colorBadge: 'bg-amber-100 text-amber-700',
-            emptyMessage: 'Sin pagos por validar',
-            activeMessage: 'Pagos por validar en cola',
-        },
-        {
-            concepto: 'Negocios que vencieron hoy',
-            valor: talleresVencidosHoy,
-            Icono: HiOutlineUserGroup,
-            colorBadge: 'bg-rose-100 text-rose-700',
-            emptyMessage: 'Sin negocios vencidos hoy',
-            activeMessage: 'Negocios por gestionar hoy',
-        },
-    ]
 
     const DestacadoDetalleIcon = destacadoDetalleMeta.Icon
 
@@ -1861,18 +1831,8 @@ const columns: ColumnDef<{
                         en unos segundos.
                     </div>
                 )}
-                <SolversHero
-                    nombre={nombreUsuario}
-                    enEspera={talleresNuevosEnEspera}
-                    pagosPorValidar={pagosPendientesValidar}
-                    vencenHoy={talleresVencidosHoy}
-                    irA={irDesdeResumen}
-                    rutas={{
-                        enEspera: `${APP_PREFIX_PATH}/garages?estado=${encodeURIComponent('En espera por aprobación')}`,
-                        pagos: `${APP_PREFIX_PATH}/subscriptions?estado=pendiente`,
-                        vencen: `${APP_PREFIX_PATH}/garages?estado=Vencidos`,
-                    }}
-                />
+                {/* Los pendientes están en Inicio › Pendientes (rediseño, fase 1):
+                    aquí solo van cifras y gráficas. */}
                 <Tabs
                     defaultValue="operativo"
                     variant="pill"
@@ -2041,58 +2001,10 @@ const columns: ColumnDef<{
                                 </a>
                             </section>
 
-                            {/* Fila 2: Gráfico + Resumen del día */}
+                            {/* Fila 2: Gráfico (el «Resumen del día» repetía los pendientes de Inicio) */}
                             <section className="flex-1 min-h-0 grid grid-cols-3 gap-3 mb-3">
-                                <div className="col-span-2 sv-card rounded-3xl bg-white p-5 overflow-hidden flex flex-col min-h-0">
+                                <div className="col-span-3 sv-card rounded-3xl bg-white p-5 overflow-hidden flex flex-col min-h-0">
                                     <SplineArea />
-                                </div>
-                                <div className="sv-card rounded-3xl bg-white overflow-hidden flex flex-col min-h-0">
-                                    <div className="sv-head px-4 py-2">
-                                        <h3 className="text-sm font-semibold text-white">
-                                            Resumen del día
-                                        </h3>
-                                    </div>
-                                    <div className="flex-1 min-h-0 p-2.5 bg-gray-50/70 grid grid-rows-3 gap-2.5">
-                                        {resumenDiaItems.map((item) => {
-                                            const isEmpty = item.valor === 0
-
-                                            return (
-                                                <div
-                                                    key={item.concepto}
-                                                    className="h-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 shadow-sm flex flex-col justify-between"
-                                                >
-                                                    <div className="flex items-start justify-between gap-2">
-                                                        <div className="flex items-start gap-2">
-                                                            <span className="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-md bg-gray-100 text-gray-600">
-                                                                <item.Icono className="text-sm" />
-                                                            </span>
-                                                            <p className="text-xs text-gray-600 leading-tight">
-                                                                {item.concepto}
-                                                            </p>
-                                                        </div>
-                                                        <span
-                                                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                                                isEmpty
-                                                                    ? 'bg-emerald-100 text-emerald-700'
-                                                                    : item.colorBadge
-                                                            }`}
-                                                        >
-                                                            {isEmpty ? 'Sin pendientes' : 'Pendiente'}
-                                                        </span>
-                                                    </div>
-
-                                                    <div className="flex-1 flex items-center gap-2 px-1">
-                                                        <p className="flex-1 text-[11px] text-gray-500 leading-tight text-center">
-                                                            {isEmpty ? item.emptyMessage : item.activeMessage}
-                                                        </p>
-                                                        <p className="text-xl font-bold text-gray-900 tabular-nums leading-none flex-shrink-0 order-first">
-                                                            {item.valor}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
                                 </div>
                             </section>
 
