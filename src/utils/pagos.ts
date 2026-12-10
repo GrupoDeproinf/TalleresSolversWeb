@@ -8,7 +8,6 @@ import {
     getDoc,
     runTransaction,
     Timestamp,
-    updateDoc,
 } from 'firebase/firestore'
 import axios from 'axios'
 import { db } from '@/configs/firebaseAssets.config'
@@ -244,31 +243,55 @@ export async function approveSubscriptionAsApproved(
         })
     })
 
+    let usuarioSubscripcion: Record<string, unknown> = updateData
     if (sub.taller_uid) {
+        // Antes de tocar servicios se confirma que la reserva sigue siendo
+        // nuestra: si caducó y otra persona la tomó, esta aprobación se
+        // detiene sin cambiar nada del negocio.
+        const vigenteReserva = await getDoc(ref)
+        const r = vigenteReserva.exists()
+            ? (vigenteReserva.data() as Record<string, unknown>)
+            : null
+        if (!r || r.validacion_token !== token || !estaPorAprobar(r.status)) {
+            throw new Error(PAGO_YA_PROCESADO)
+        }
         const activation = await maybeActivateServicesOnSubscription({
             tallerUid: sub.taller_uid,
             subscriptionDocId: sub.uid,
             newPlanCantidadServiciosRaw: sub.cantidad_servicios,
             newPlanMontoRaw: sub.monto,
         })
-        const usuarioSubscripcion =
+        usuarioSubscripcion =
             activation.usuarioCantidadServicios !== undefined
                 ? {
                       ...updateData,
                       cantidad_servicios: activation.usuarioCantidadServicios,
                   }
                 : updateData
-        await updateDoc(doc(db, 'Usuarios', sub.taller_uid), {
-            subscripcion_actual: usuarioSubscripcion,
-        })
     }
-    // Paso 3: el pago queda aprobado solo cuando todo lo anterior se guardó.
+    // Paso 3: en una sola transacción, el pago queda aprobado y el negocio
+    // recibe el plan nuevo (con el id del pago, para saber de qué pago es) y
+    // pierde el aviso de «pago en revisión» si era de este pago (U2). Si otra
+    // persona tomó la reserva, no se escribe nada.
     await runTransaction(db, async (tx) => {
         const actual = await tx.get(ref)
+        const usuarioRef = sub.taller_uid ? doc(db, 'Usuarios', sub.taller_uid) : null
+        const usuario = usuarioRef ? await tx.get(usuarioRef) : null
         const d = actual.exists() ? (actual.data() as Record<string, unknown>) : null
         if (!d || d.validacion_token !== token || !estaPorAprobar(d.status)) {
             // Otra persona tomó la reserva vencida y la cierra ella.
             throw new Error(PAGO_YA_PROCESADO)
+        }
+        if (usuarioRef && usuario && usuario.exists()) {
+            const pendiente = (usuario.data() as Record<string, unknown>).pago_pendiente as
+                | { uid?: unknown }
+                | undefined
+            tx.update(usuarioRef, {
+                subscripcion_actual: { ...usuarioSubscripcion, uid: sub.uid },
+                ...(pendiente && pendiente.uid === sub.uid
+                    ? { pago_pendiente: deleteField() }
+                    : {}),
+            })
         }
         tx.update(ref, {
             ...updateData,

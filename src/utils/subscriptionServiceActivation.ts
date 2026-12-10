@@ -167,6 +167,27 @@ async function maybeActivateAllTallerServicesAfterApproval(params: {
     const oldLimit = previousLimit
     const newLimit = parseCantidadServicios(newPlanCantidadServiciosRaw)
     if (newLimit < oldLimit) {
+        // Plan con menos cupo: el negocio elige de nuevo qué publicar. Antes
+        // los servicios ya llegaban apagados (reportar el pago los apagaba);
+        // desde U2 un negocio con plan vigente los conserva hasta aprobar, así
+        // que se apagan aquí, recordando cuáles estaban activos.
+        const serviciosSnap = await getDocs(
+            query(
+                collection(db, 'Servicios'),
+                where('uid_taller', '==', tallerUid),
+            ),
+        )
+        for (const chunk of chunkArray(serviciosSnap.docs, 500)) {
+            const batch = writeBatch(db)
+            for (const d of chunk) {
+                const activo = (d.data() as { estatus?: unknown }).estatus === true
+                batch.update(
+                    doc(db, 'Servicios', d.id),
+                    activo ? { estatus: false, lastActive: true } : { estatus: false },
+                )
+            }
+            await batch.commit()
+        }
         return {}
     }
 

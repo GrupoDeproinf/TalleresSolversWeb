@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
     collection,
-    deleteDoc,
     doc,
+    deleteField,
     getDoc,
     getDocs,
+    runTransaction,
     setDoc,
     updateDoc,
 } from 'firebase/firestore'
@@ -49,6 +50,7 @@ import {
     type TasaBcv,
 } from '@/utils/pagos'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import { cambiosAlBorrarPago } from '@/utils/borrarPago'
 
 const API = 'https://apisolvers.solversapp.com/api'
 
@@ -532,12 +534,34 @@ const Pagos = () => {
         if (!aEliminar) return
         setOcupado(true)
         try {
-            await deleteDoc(doc(db, 'Subscripciones', aEliminar.uid))
-            if (aEliminar.tallerUid) {
-                const ref = doc(db, 'Usuarios', aEliminar.tallerUid)
-                const u = await getDoc(ref)
-                if (u.exists()) await updateDoc(ref, { subscripcion_actual: null })
-            }
+            // U3/U2: en una transacción se borra el pago y, del negocio, solo
+            // lo que es de ESE pago: su aviso de «pago en revisión» y su plan
+            // actual si viene de este pago. Antes se anulaba siempre el plan
+            // actual, aunque fuera de otro pago.
+            const pagoRef = doc(db, 'Subscripciones', aEliminar.uid)
+            const usuarioRef = aEliminar.tallerUid
+                ? doc(db, 'Usuarios', aEliminar.tallerUid)
+                : null
+            await runTransaction(db, async (tx) => {
+                const pago = await tx.get(pagoRef)
+                const usuario = usuarioRef ? await tx.get(usuarioRef) : null
+                if (usuarioRef && usuario && usuario.exists()) {
+                    const u = usuario.data() as Record<string, unknown>
+                    const cambios = cambiosAlBorrarPago(
+                        aEliminar.uid,
+                        pago.exists() ? (pago.data() as Record<string, unknown>) : null,
+                        u.subscripcion_actual as Record<string, unknown> | null | undefined,
+                        u.pago_pendiente as Record<string, unknown> | null | undefined,
+                    )
+                    if (cambios.quitarPlanActual || cambios.quitarPendiente) {
+                        tx.update(usuarioRef, {
+                            ...(cambios.quitarPlanActual ? { subscripcion_actual: null } : {}),
+                            ...(cambios.quitarPendiente ? { pago_pendiente: deleteField() } : {}),
+                        })
+                    }
+                }
+                tx.delete(pagoRef)
+            })
             toast.push(
                 <Notification title="Pago eliminado">
                     El registro fue eliminado.
