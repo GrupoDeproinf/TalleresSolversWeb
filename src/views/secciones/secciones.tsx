@@ -1,0 +1,43 @@
+// Las seis secciones del panel para el personal (rediseño, fase 1). Cada una
+// reúne pantallas que antes eran entradas separadas del menú.
+import { lazy } from 'react'
+import { ADMIN, CERTIFIER, SUPPORT } from '@/constants/roles.constant'
+import SeccionConPestanas, { type Pestana } from './SeccionConPestanas'
+import { RUTA_SECCION } from './rutas'
+
+export { RUTA_SECCION }
+
+const PESTANAS: Record<keyof typeof RUTA_SECCION, Pestana[]> = {
+    inicio: [
+        { clave: 'pendientes', titulo: 'Pendientes', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Hoy')) },
+        { clave: 'estadisticas', titulo: 'Estadísticas', authority: [ADMIN], Componente: lazy(() => import('@/views/sales/SalesDashboard')) },
+    ],
+    negocios: [
+        { clave: 'lista', titulo: 'Lista', authority: [ADMIN, CERTIFIER, SUPPORT], Componente: lazy(() => import('@/views/pages/Garages')), contador: 'enEspera' },
+        { clave: 'mapa', titulo: 'Mapa', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Garages_Ubication')) },
+        { clave: 'incompletos', titulo: 'Registros incompletos', authority: [ADMIN, SUPPORT], Componente: lazy(() => import('@/views/pages/RegistrosIncompletos')), contador: 'registrosIncompletos' },
+    ],
+    pagos: [
+        { clave: 'pagos', titulo: 'Pagos', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Subscriptions')) },
+    ],
+    usuarios: [
+        { clave: 'usuarios', titulo: 'Usuarios', authority: [ADMIN, SUPPORT], Componente: lazy(() => import('@/views/pages/Users')) },
+    ],
+    actividad: [
+        { clave: 'solicitudes', titulo: 'Solicitudes', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/RequestList/RequestAndServices')) },
+        { clave: 'contactos', titulo: 'Contactos a talleres', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/ServiceContact')) },
+        { clave: 'resenas', titulo: 'Reseñas', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Puntuacion')) },
+    ],
+    configuracion: [
+        { clave: 'planes', titulo: 'Planes', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Plans')) },
+        { clave: 'categorias', titulo: 'Categorías', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Category')) },
+        { clave: 'servicios', titulo: 'Servicios publicados', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/ServicesList/servicesList')) },
+    ],
+}
+
+export const Inicio = () => <SeccionConPestanas pestanas={PESTANAS.inicio} />
+export const Negocios = () => <SeccionConPestanas pestanas={PESTANAS.negocios} />
+export const Pagos = () => <SeccionConPestanas pestanas={PESTANAS.pagos} />
+export const Usuarios = () => <SeccionConPestanas pestanas={PESTANAS.usuarios} />
+export const Actividad = () => <SeccionConPestanas pestanas={PESTANAS.actividad} />
+export const Configuracion = () => <SeccionConPestanas pestanas={PESTANAS.configuracion} />
