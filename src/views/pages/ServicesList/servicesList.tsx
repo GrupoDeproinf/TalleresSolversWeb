@@ -52,6 +52,7 @@ import { backfillServiceRatings } from '@/utils/serviceRatings'
 import { clearViewCache } from '@/utils/viewDataCache'
 import { ADMIN } from '@/constants/roles.constant'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
@@ -206,6 +207,8 @@ const ServicesList = () => {
     const [sorting, setSorting] = useState<ColumnSort[]>([])
     const [currentPage, setCurrentPage] = useEstadoRecordado('ServicesList/servicesList:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('ServicesList/servicesList:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('ServicesList/servicesList:vista', 'tarjetas')
     const [selectedService, setSelectedService] = useState<Service | null>(null)
     const [modalIsOpen, setModalIsOpen] = useState(false)
     const [reviewsModalIsOpen, setReviewsModalIsOpen] = useState(false)
@@ -786,6 +789,7 @@ const ServicesList = () => {
             },
         },
         {
+            id: 'acciones_col',
             header: 'Acciones',
             cell: ({ row }) => {
                 const service = row.original
@@ -882,6 +886,7 @@ const ServicesList = () => {
     // Calcular el índice de inicio y fin para la paginación
     const startIndex = (currentPage - 1) * rowsPerPage
     const endIndex = startIndex + rowsPerPage
+    const filasPagina = table.getRowModel().rows.slice(startIndex, endIndex)
 
     const statusFilterOption =
         STATUS_FILTER_OPTIONS.find((o) => o.value === statusFilter) ??
@@ -956,10 +961,61 @@ const ServicesList = () => {
                             <HiOutlineSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                         </div>
                     </div>
+                    <SelectorVista vista={vista} onCambio={setVista} />
                 </div>
             </div>
 
-            <div className="p-3 rounded-lg shadow">
+            <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                {vista === 'tarjetas' ? (
+                    filasPagina.length ? (
+                        <ul className="flex flex-col gap-3">
+                            {filasPagina.map((row) => {
+                                const celda = (id: string) => {
+                                    const c = row.getVisibleCells().find((x) => x.column.id === id)
+                                    return c ? flexRender(c.column.columnDef.cell, c.getContext()) : null
+                                }
+                                const servicio = row.original
+                                return (
+                                    <li
+                                        key={row.id}
+                                        className="flex flex-col gap-3 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm transition hover:border-[#151D61]/30 hover:shadow-md sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                                    >
+                                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                                            <div className="shrink-0">{celda('service_image')}</div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <p className="truncate text-base font-semibold text-[#1F2344]">
+                                                        {servicio.nombre_servicio || 'Servicio sin nombre'}
+                                                    </p>
+                                                    <span className="text-sm">{celda('estatus')}</span>
+                                                </div>
+                                                <p className="mt-0.5 truncate text-sm text-[#5B6078]">
+                                                    {servicio.taller || 'Sin negocio'}
+                                                </p>
+                                                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                                                    <span className="inline-flex items-center">{celda('categoria')}</span>
+                                                    <span className="inline-flex items-center">{celda('subcategoria')}</span>
+                                                    <span className="inline-flex items-center">{celda('typeService')}</span>
+                                                    <span className="inline-flex items-center">{celda('puntuacion')}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+                                            <div className="text-right text-base">{celda('precio')}</div>
+                                            {celda('acciones_col')}
+                                        </div>
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                    ) : (
+                        <div className="px-4 py-16 text-center">
+                            <p className="text-base font-semibold text-[#1F2344]">No hay servicios aquí</p>
+                            <p className="mt-1 text-sm text-[#5B6078]">Prueba con otros filtros o limpia la búsqueda.</p>
+                        </div>
+                    )
+                ) : (
+                    <div className="overflow-x-auto">
                 <Table className="w-full rounded-lg">
                     <THead>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -1017,6 +1073,8 @@ const ServicesList = () => {
                             })}
                     </TBody>
                 </Table>
+                    </div>
+                )}
 
                 {/* Paginación */}
                 <Pagination
