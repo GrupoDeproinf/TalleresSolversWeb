@@ -89,6 +89,18 @@ import {
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import { guardarColaNegocios } from '@/utils/colaNegocios'
 import { whatsappUrlDe } from '@/utils/whatsapp'
+import {
+    aMs,
+    calcularRenovacion,
+    FichaCambiadaError,
+    huellaFicha,
+    leerFichaRenovable,
+    leerPlanGratis,
+    motivoSinRenovar,
+    renovarPlanGratis,
+    type FichaRenovable,
+    type PlanGratis,
+} from '@/utils/renovarPlanGratis'
 
 interface SelectedPlace {
     latiLng: { lat: number; lng: number }
@@ -478,6 +490,114 @@ const Garages = () => {
         (role) => String(role).toLowerCase() === ADMIN.toLowerCase(),
     )
     const [reconstruyendoIndice, setReconstruyendoIndice] = useState(false)
+
+    // ── Renovación rápida del plan gratuito (solo administrador) ──────────
+    const [renovarDe, setRenovarDe] = useState<Garage | null>(null)
+    const [planGratis, setPlanGratis] = useState<PlanGratis | null>(null)
+    // Ficha real del taller (la lista sale de un índice que puede ir atrasado).
+    const [fichaRenovar, setFichaRenovar] = useState<FichaRenovable | null>(null)
+    // '' leyendo · 'ok' · o el texto del problema.
+    const [estadoRenovar, setEstadoRenovar] = useState<string>('')
+    const [renovando, setRenovando] = useState(false)
+    const lecturaRenovar = useRef(0)
+
+    const prepararRenovar = async (g: Garage) => {
+        const turno = ++lecturaRenovar.current
+        setEstadoRenovar('')
+        setFichaRenovar(null)
+        try {
+            const [plan, ficha] = await Promise.all([
+                leerPlanGratis(),
+                leerFichaRenovable(g.uid),
+            ])
+            if (turno !== lecturaRenovar.current) return
+            setPlanGratis(plan)
+            setFichaRenovar(ficha)
+            if (!plan) setEstadoRenovar('No hay un plan gratuito creado en Planes.')
+            else if (!ficha) setEstadoRenovar('No encontramos la ficha del negocio.')
+            else setEstadoRenovar('ok')
+        } catch (error) {
+            if (turno !== lecturaRenovar.current) return
+            console.error('Error al preparar la renovación:', error)
+            setEstadoRenovar(
+                error instanceof Error && error.message
+                    ? error.message
+                    : 'No pudimos leer los datos. Cierra y vuelve a intentar.',
+            )
+        }
+    }
+
+    const abrirRenovar = (g: Garage) => {
+        setRenovarDe(g)
+        void prepararRenovar(g)
+    }
+
+    const cerrarRenovar = () => {
+        if (renovando) return
+        lecturaRenovar.current++
+        setRenovarDe(null)
+        setFichaRenovar(null)
+    }
+
+    const confirmarRenovar = async () => {
+        if (!renovarDe || !planGratis || !fichaRenovar || renovando) return
+        if (!isAdminUser || estadoRenovar !== 'ok') return
+        if (motivoSinRenovar(fichaRenovar)) return
+        setRenovando(true)
+        const g = renovarDe
+        try {
+            const { fin, serviciosOk } = await renovarPlanGratis({
+                tallerUid: g.uid,
+                plan: planGratis,
+                huellaEsperada: huellaFicha(fichaRenovar),
+            })
+            setDataGarages((prev) =>
+                prev.map((x) =>
+                    x.uid === g.uid
+                        ? {
+                              ...x,
+                              subscripcion_actual: {
+                                  ...(x.subscripcion_actual || {}),
+                                  nombre: planGratis.nombre,
+                                  status: 'Aprobado',
+                                  vigencia: planGratis.vigencia,
+                                  fecha_fin: Timestamp.fromDate(fin),
+                              },
+                          }
+                        : x,
+                ),
+            )
+            clearViewCache('garages')
+            const fecha = dayjs(fin).format('DD/MM/YYYY')
+            toast.push(
+                serviciosOk ? (
+                    <Notification title="Plan renovado" type="success">
+                        {`${g.nombre || 'El negocio'} tiene el plan ${planGratis.nombre} hasta el ${fecha}.`}
+                    </Notification>
+                ) : (
+                    <Notification title="Plan renovado, revisa sus servicios" type="warning">
+                        {`Plan renovado hasta el ${fecha}, pero no pudimos revisar sus servicios. Ábrelos desde su ficha. No vuelvas a renovar.`}
+                    </Notification>
+                ),
+            )
+            setRenovarDe(null)
+            setFichaRenovar(null)
+        } catch (error) {
+            console.error('Error al renovar el plan:', error)
+            const cambio = error instanceof FichaCambiadaError
+            toast.push(
+                <Notification title={cambio ? 'Los datos cambiaron' : 'No se pudo renovar'} type={cambio ? 'warning' : 'danger'}>
+                    {error instanceof Error && error.message
+                        ? error.message
+                        : 'Ocurrió un error al renovar el plan. Inténtalo de nuevo.'}
+                </Notification>,
+            )
+            // Muestra lo que hay ahora para que decida de nuevo.
+            void prepararRenovar(g)
+        } finally {
+            setRenovando(false)
+        }
+    }
 
     /**
      * Reconstruye el índice ligero de negocios. Solo hace falta ejecutarlo
@@ -1342,6 +1462,18 @@ const Garages = () => {
                                 <FaWhatsapp />
                             </a>
                         )}
+                        {isAdminUser &&
+                            !isEliminado &&
+                            String(person.status ?? '').trim() === 'Aprobado' && (
+                                <button
+                                    type="button"
+                                    onClick={() => abrirRenovar(person)}
+                                    className="rounded-md border border-[#151D61] px-2 py-0.5 text-xs font-semibold text-[#151D61] hover:bg-[#151D61] hover:text-white"
+                                    title="Renovar plan gratuito"
+                                >
+                                    Renovar
+                                </button>
+                            )}
                         {!isCertifier && !isSupportRole && !isEliminado && (
                             <button
                                 onClick={() => openDialog(person)}
@@ -2013,6 +2145,98 @@ const Garages = () => {
                     onRowsPerPageChange={onRowsPerPageChange}
                 />
             </div>
+            <Dialog
+                isOpen={!!renovarDe}
+                onClose={cerrarRenovar}
+                onRequestClose={cerrarRenovar}
+            >
+                <h5 className="mb-4">Renovar plan</h5>
+                {renovarDe ? (
+                    (() => {
+                        const finActual = aMs(
+                            fichaRenovar?.subscripcion_actual?.fecha_fin,
+                        )
+                        const motivo = fichaRenovar
+                            ? motivoSinRenovar(fichaRenovar)
+                            : ''
+                        const calc =
+                            planGratis && estadoRenovar === 'ok' && !motivo
+                                ? calcularRenovacion(finActual, planGratis.dias)
+                                : null
+                        return (
+                            <>
+                                <p className="mb-2 text-gray-700">
+                                    <strong>{renovarDe.nombre}</strong>
+                                </p>
+                                {fichaRenovar ? (
+                                    <p className="mb-1 text-sm text-gray-700">
+                                        Plan actual:{' '}
+                                        <strong>
+                                            {String(
+                                                fichaRenovar.subscripcion_actual
+                                                    ?.nombre ?? '',
+                                            ).trim() || '—'}
+                                        </strong>
+                                        {finActual && !Number.isNaN(finActual)
+                                            ? ` · ${finActual > Date.now() ? 'vence' : 'venció'} el ${dayjs(finActual).format('DD/MM/YYYY')}`
+                                            : ' · sin fecha de vencimiento'}
+                                    </p>
+                                ) : null}
+                                {estadoRenovar === '' ? (
+                                    <p className="mt-3 text-sm text-gray-500">
+                                        Leyendo los datos del negocio…
+                                    </p>
+                                ) : estadoRenovar !== 'ok' ? (
+                                    <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                                        {estadoRenovar}
+                                    </p>
+                                ) : motivo ? (
+                                    <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                                        {motivo}
+                                    </p>
+                                ) : calc && planGratis ? (
+                                    <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+                                        {`Se le asigna ${planGratis.nombre} por ${planGratis.dias} ${planGratis.dias === 1 ? 'día' : 'días'}`}
+                                        {calc.sumaAlActual
+                                            ? ', sumados a su plan actual'
+                                            : ' desde hoy'}
+                                        {`. Nuevo vencimiento: `}
+                                        <strong>
+                                            {dayjs(calc.fin).format('DD/MM/YYYY')}
+                                        </strong>
+                                        .
+                                    </p>
+                                ) : null}
+                            </>
+                        )
+                    })()
+                ) : null}
+                <div className="text-right mt-6">
+                    <Button
+                        className="ltr:mr-2 rtl:ml-2"
+                        variant="plain"
+                        disabled={renovando}
+                        onClick={cerrarRenovar}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        variant="solid"
+                        style={{ backgroundColor: '#151D61' }}
+                        loading={renovando}
+                        disabled={
+                            !planGratis ||
+                            !fichaRenovar ||
+                            renovando ||
+                            estadoRenovar !== 'ok' ||
+                            !!motivoSinRenovar(fichaRenovar)
+                        }
+                        onClick={confirmarRenovar}
+                    >
+                        Renovar
+                    </Button>
+                </div>
+            </Dialog>
             <Dialog
                 isOpen={dialogIsOpen}
                 onClose={onDialogClose}
