@@ -49,7 +49,6 @@ import type { CheckboxProps } from '@/components/ui/Checkbox'
 import * as Yup from 'yup'
 import Password from '@/views/account/Settings/components/Password'
 import {
-    HiOutlineRefresh,
     HiOutlineSearch,
     HiOutlinePlus,
     HiOutlineMinus,
@@ -76,6 +75,7 @@ import {
     getPrefixedDocumentPrefix,
 } from '@/utils/prefixedDocumentId'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Person = {
     nombre?: string
@@ -1614,21 +1614,10 @@ const Users = () => {
 
     return (
         <>
+            <EncabezadoApp titulo="Usuarios" subtitulo="Cuentas del equipo, conductores y talleres" onActualizar={handleRefresh} />
             <div className="mb-6 flex flex-col gap-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex shrink-0 items-center gap-2">
-                        <h1 className="text-3xl font-bold text-[#151D61] sm:text-4xl">
-                            Usuarios
-                        </h1>
-                        <button
-                            type="button"
-                            title="Actualizar datos desde el servidor"
-                            aria-label="Actualizar datos desde el servidor"
-                            onClick={handleRefresh}
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
-                        >
-                            <HiOutlineRefresh className="h-5 w-5" />
-                        </button>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">

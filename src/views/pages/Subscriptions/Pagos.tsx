@@ -51,6 +51,7 @@ import {
 } from '@/utils/pagos'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import { cambiosAlBorrarPago } from '@/utils/borrarPago'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 const API = 'https://apisolvers.solversapp.com/api'
 
@@ -734,17 +735,11 @@ const Pagos = () => {
 
     return (
         <div>
-            <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0">
-                    <h1 className="text-3xl font-bold text-[#151D61]">
-                        Validación de pagos
-                    </h1>
-                    <p className="mt-1 max-w-2xl text-sm text-gray-600">
-                        Todos los pagos de planes en un solo lugar. Los montos
-                        incluyen IVA (16%) y se convierten a bolívares con la
-                        tasa oficial del BCV del día del pago.
-                    </p>
-                </div>
+            <EncabezadoApp
+                titulo="Validación de pagos"
+                subtitulo="Todos los pagos de planes en un solo lugar. Los montos incluyen IVA (16%) y se convierten a bolívares con la tasa oficial del BCV del día del pago."
+            />
+            <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-end">
 
                 <div className="flex shrink-0 items-center gap-4 sv-card rounded-3xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
                     <div>

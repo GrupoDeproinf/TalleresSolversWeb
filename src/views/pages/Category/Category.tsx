@@ -48,12 +48,13 @@ import Password from '@/views/account/Settings/components/Password'
 import Description from '@/views/ui-components/navigation/Steps/Description'
 import { Timestamp } from 'firebase/firestore' // Importa Timestamp
 import { px } from 'framer-motion'
-import { HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi'
+import { HiOutlineSearch } from 'react-icons/hi'
 import * as Yup from 'yup'
 import { Formik, Field, Form, ErrorMessage, FormikHelpers } from 'formik'
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/configs/firebaseAssets.config';
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Category = {
     nombre?: string
@@ -785,20 +786,9 @@ const Users = () => {
 
     return (
         <>
+            <EncabezadoApp titulo="Categorías" subtitulo="Grupos de servicios que ven los conductores en la app" onActualizar={handleRefresh} />
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
-                    <h1 className="text-4xl font-bold text-[#151D61]">
-                        Lista de Categorias
-                    </h1>
-                    <button
-                        type="button"
-                        title="Actualizar datos desde el servidor"
-                        aria-label="Actualizar datos desde el servidor"
-                        onClick={handleRefresh}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
-                    >
-                        <HiOutlineRefresh className="h-5 w-5" />
-                    </button>
                 </div>
                 <div className="flex flex-wrap items-end justify-end gap-3">
                     <div className="w-full min-w-[12rem] max-w-sm shrink-0 sm:w-80">

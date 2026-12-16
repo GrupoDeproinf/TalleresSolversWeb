@@ -3,6 +3,7 @@ import { collection, onSnapshot } from 'firebase/firestore'
 import { FaWhatsapp } from 'react-icons/fa'
 import { db } from '@/configs/firebaseAssets.config'
 import { whatsappUrlDe } from '@/utils/whatsapp'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 // Req. 005: talleres que empezaron el registro en la app y no lo terminaron.
 // La app informa el avance al servidor (colección RegistrosIncompletos); aquí
@@ -93,17 +94,10 @@ const RegistrosIncompletos = () => {
     return (
         <div>
             {/* La lista se actualiza sola (onSnapshot): no hace falta botón. */}
-            <div className="mb-2 flex items-center gap-3">
-                <h1 className="text-4xl font-bold text-[#151D61]">
-                    Registros incompletos
-                </h1>
-            </div>
-            <p className="mb-6 max-w-3xl text-sm text-gray-600">
-                Talleres que empezaron el registro en la app y no lo
-                terminaron. Escríbeles por WhatsApp con el detalle de lo que
-                les falta. Cada registro desaparece de esta lista cuando el
-                taller completa su registro, o a los 30 días.
-            </p>
+            <EncabezadoApp
+                titulo="Registros incompletos"
+                subtitulo="Talleres que empezaron el registro en la app y no lo terminaron. Escríbeles por WhatsApp con lo que les falta. Cada registro sale de la lista cuando el taller lo completa, o a los 30 días."
+            />
 
             {error ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
