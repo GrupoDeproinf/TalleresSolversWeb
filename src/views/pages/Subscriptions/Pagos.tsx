@@ -52,6 +52,7 @@ import {
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import { cambiosAlBorrarPago } from '@/utils/borrarPago'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 
 const API = 'https://apisolvers.solversapp.com/api'
 
@@ -137,6 +138,8 @@ const Pagos = () => {
     const [hasta, setHasta] = useEstadoRecordado('Subscriptions/Pagos:hasta', '')
     const [pagina, setPagina] = useEstadoRecordado('Subscriptions/Pagos:pagina', 1)
     const [porPagina, setPorPagina] = useEstadoRecordado('Subscriptions/Pagos:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla de 20 columnas sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('Subscriptions/Pagos:vista', 'tarjetas')
     const [detalle, setDetalle] = useState<Fila | null>(null)
     const [tasaPago, setTasaPago] = useState('')
     const [aEliminar, setAEliminar] = useState<Fila | null>(null)
@@ -848,6 +851,7 @@ const Pagos = () => {
                         />
                         <HiOutlineSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                     </div>
+                    <SelectorVista vista={vista} onCambio={setVista} />
                     <button
                         type="button"
                         title="Actualizar"
@@ -887,6 +891,153 @@ const Pagos = () => {
                 </div>
             )}
 
+            {vista === 'tarjetas' ? (
+                <div className="sv-card rounded-3xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+                    {pendientesEnPagina.length > 0 ? (
+                        <label className="mb-3 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[#1F2344]">
+                            <input
+                                type="checkbox"
+                                className="h-4 w-4 cursor-pointer accent-[#151D61]"
+                                checked={todosMarcados}
+                                onChange={() => {
+                                    setSeleccion((prev) => {
+                                        const next = new Set(prev)
+                                        pendientesEnPagina.forEach((f) =>
+                                            todosMarcados ? next.delete(f.uid) : next.add(f.uid),
+                                        )
+                                        return next
+                                    })
+                                }}
+                            />
+                            Marcar los pendientes de esta página
+                        </label>
+                    ) : null}
+                    {cargando && !filas.length ? (
+                        <p className="px-4 py-10 text-center text-sm text-gray-500">Cargando pagos…</p>
+                    ) : !enPagina.length ? (
+                        <p className="px-4 py-10 text-center text-sm text-gray-500">No hay pagos con estos filtros.</p>
+                    ) : (
+                        <ul className="flex flex-col gap-3">
+                            {enPagina.map((f) => (
+                                <li
+                                    key={f.uid}
+                                    className="flex flex-col gap-3 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                                >
+                                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                                        <div className="w-5 shrink-0 pt-1">
+                                            {f.estatus === 'Pendiente' && (
+                                                <input
+                                                    type="checkbox"
+                                                    className="h-4 w-4 cursor-pointer accent-[#151D61]"
+                                                    aria-label={`Marcar el pago de ${f.negocio}`}
+                                                    checked={seleccion.has(f.uid)}
+                                                    onChange={() => alternarSeleccion(f.uid)}
+                                                />
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {f.tallerUid ? (
+                                                    <Link
+                                                        to={`/profilegarage/${f.tallerUid}`}
+                                                        className="truncate text-base font-semibold text-[#151D61] hover:underline"
+                                                        title={f.negocio}
+                                                    >
+                                                        {f.negocio}
+                                                    </Link>
+                                                ) : (
+                                                    <span className="truncate text-base font-semibold text-[#1F2344]">{f.negocio}</span>
+                                                )}
+                                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${ESTILO_ESTATUS[f.estatus]}`}>
+                                                    {f.estatus}
+                                                </span>
+                                                {f.duplicado && (
+                                                    <span
+                                                        className="inline-flex rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800 ring-1 ring-inset ring-orange-600/30"
+                                                        title="Este negocio tiene otro registro con el mismo método y la misma referencia. Valida uno solo y elimina el repetido."
+                                                    >
+                                                        Posible duplicado
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="mt-0.5 text-sm text-[#5B6078]">
+                                                {[f.plan || 'Sin plan', f.rif].filter(Boolean).join(' · ')}
+                                                {' · '}Registrado {fechaCorta(f.fechaRegistro)}
+                                                {f.fechaVencimiento ? ` · Vence ${fechaCorta(f.fechaVencimiento)}` : ''}
+                                            </p>
+                                            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                                                <span>{f.metodo || 'Sin método'}</span>
+                                                {f.fechaPagoTexto ? <span>Pagó el {f.fechaPagoTexto}</span> : null}
+                                                {f.bancoEmisor ? <span>{f.bancoEmisor}</span> : null}
+                                                {f.referencia ? <span>Ref. {f.referencia}</span> : null}
+                                                {f.montoPagado ? (
+                                                    <span
+                                                        className={
+                                                            f.diferencia === 'menos'
+                                                                ? 'font-semibold text-red-700'
+                                                                : f.diferencia === 'mas'
+                                                                  ? 'font-semibold text-orange-700'
+                                                                  : f.diferencia === 'ok'
+                                                                    ? 'text-green-700'
+                                                                    : ''
+                                                        }
+                                                        title={f.notaDiferencia}
+                                                    >
+                                                        Reportó {f.montoPagado}
+                                                        {f.diferencia === 'menos' ? ' ▼' : f.diferencia === 'mas' ? ' ▲' : ''}
+                                                    </span>
+                                                ) : null}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+                                        <div className="text-right">
+                                            <div className="text-base font-bold text-[#1F2344]">{usd(f.total)}</div>
+                                            <div className="text-xs text-[#5B6078]" title={f.tasaFecha ? `Tasa ${tasaTexto(f.tasa)} · fecha valor ${f.tasaFecha}` : `Tasa ${tasaTexto(f.tasa)}`}>
+                                                {bs(f.montoBs)}
+                                                {f.tasaManual ? ' *' : ''}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                            {f.estatus === 'Pendiente' && (
+                                                <button
+                                                    type="button"
+                                                    title="Validar pago"
+                                                    className="inline-flex items-center gap-1 rounded-full bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"
+                                                    onClick={() => setAAprobar(f)}
+                                                >
+                                                    <FaCheck /> Validar
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                title="Ver detalle y comprobante"
+                                                aria-label={`Ver el pago de ${f.negocio}`}
+                                                className="rounded-full p-2 text-[#151D61] hover:bg-blue-50"
+                                                onClick={() => abrirDetalle(f)}
+                                            >
+                                                <FaRegEye />
+                                            </button>
+                                            {/* Un pago ya validado no se elimina aquí: dejaría al negocio sin plan. */}
+                                            {f.estatus !== 'Pagado' && (
+                                                <button
+                                                    type="button"
+                                                    title="Eliminar"
+                                                    aria-label={`Eliminar el pago de ${f.negocio}`}
+                                                    className="rounded-full p-2 text-red-600 hover:bg-red-50"
+                                                    onClick={() => setAEliminar(f)}
+                                                >
+                                                    <FaTrash />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            ) : (
             <div className="overflow-x-auto sv-card rounded-3xl border border-gray-200 bg-white pb-3 shadow-sm">
                 <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
@@ -1057,6 +1208,7 @@ const Pagos = () => {
                     </tbody>
                 </table>
             </div>
+            )}
             <p className="mt-2 text-xs text-gray-500">
                 Monto pagado: en rojo ▼ si el negocio reportó menos de lo que
                 debía, en naranja ▲ si reportó más. Pasa el cursor para ver la
