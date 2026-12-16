@@ -54,6 +54,7 @@ import { Formik, Field, Form, ErrorMessage, FormikHelpers } from 'formik'
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/configs/firebaseAssets.config';
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Category = {
@@ -556,18 +557,25 @@ const Users = () => {
             footer: (props) => props.column.id,
         },
         {
+            id: 'acciones_col',
             header: ' ',
             cell: ({ row }) => {
                 const person = row.original
                 return (
                     <div className="flex gap-2">
                         <button
+                            type="button"
+                            title="Editar"
+                            aria-label={`Editar la categoría ${person.nombre || ''}`.trim()}
                             onClick={() => handleDrawerOpenEdit(person)} // Cambiar aquí
                             className="text-blue-900"
                         >
                             <FaEdit />
                         </button>
                         <button
+                            type="button"
+                            title="Eliminar"
+                            aria-label={`Eliminar la categoría ${person.nombre || ''}`.trim()}
                             onClick={() => openDialog(person)}
                             className="text-red-700"
                         >
@@ -754,6 +762,8 @@ const Users = () => {
 
     const [currentPage, setCurrentPage] = useEstadoRecordado('Category/Category:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('Category/Category:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('Category/Category:vista', 'tarjetas')
 
     const [showPassword, setShowPassword] = useState(false)
     // Suponiendo que tienes un array de datos
@@ -806,6 +816,7 @@ const Users = () => {
                             <HiOutlineSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                         </div>
                     </div>
+                    <SelectorVista vista={vista} onCambio={setVista} />
                     <Button
                         style={{ backgroundColor: '#151D61' }}
                         className="h-10 w-40 shrink-0 text-sm text-white hover:opacity-80"
@@ -815,7 +826,83 @@ const Users = () => {
                     </Button>
                 </div>
             </div>
-            <div className="p-3 rounded-lg shadow">
+            <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                {vista === 'tarjetas' ? (
+                    data.length ? (
+                        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            {data.slice(startIndex, endIndex).map((row) => {
+                                const c = row.getVisibleCells().find((x) => x.column.id === 'acciones_col')
+                                const cat = row.original
+                                const imagen = cat.imageUrl as string | undefined
+                                const nombre = String(cat.nombre ?? '').trim()
+                                const descripcionBruta = String(cat.descripcion ?? '').trim()
+                                const descripcion =
+                                    descripcionBruta.toLowerCase() !== nombre.toLowerCase() ? descripcionBruta : ''
+                                const subs = Array.isArray(cat.subcategorias) ? cat.subcategorias : []
+                                return (
+                                    <li
+                                        key={row.id}
+                                        className="flex flex-col rounded-2xl border border-[#E3E5EE] bg-white p-4 shadow-sm"
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            {imagen ? (
+                                                <img
+                                                    src={imagen}
+                                                    alt=""
+                                                    className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-[#E3E5EE]"
+                                                />
+                                            ) : (
+                                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F5F6FA] text-[#151D61]">
+                                                    <FaFolder className="h-5 w-5" aria-hidden="true" />
+                                                </div>
+                                            )}
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-base font-extrabold uppercase text-[#151D61]">
+                                                    {nombre || 'Sin nombre'}
+                                                </p>
+                                                {descripcion ? (
+                                                    <p className="mt-0.5 line-clamp-2 text-xs uppercase text-[#5B6078]">
+                                                        {descripcion}
+                                                    </p>
+                                                ) : null}
+                                            </div>
+                                            {c ? (
+                                                <div className="shrink-0 text-lg">
+                                                    {flexRender(c.column.columnDef.cell, c.getContext())}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                        <div className="mt-3 flex flex-wrap gap-1.5">
+                                            {subs.length ? (
+                                                subs.map((sub: { uid?: string; nombre?: string }, i: number) => (
+                                                    <span
+                                                        key={sub.uid || i}
+                                                        className="rounded-full bg-[#F5F6FA] px-2.5 py-1 text-xs font-medium uppercase text-[#1F2344]"
+                                                    >
+                                                        {sub.nombre}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                <span className="text-xs text-[#5B6078]">No hay subcategorías</span>
+                                            )}
+                                        </div>
+                                        {cat.nombreUser ? (
+                                            <p className="mt-3 border-t border-[#E3E5EE] pt-2 text-xs text-[#5B6078]">
+                                                Creada por {String(cat.nombreUser)}
+                                            </p>
+                                        ) : null}
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                    ) : (
+                        <div className="px-4 py-16 text-center">
+                            <p className="text-base font-semibold text-[#1F2344]">No hay categorías aquí</p>
+                            <p className="mt-1 text-sm text-[#5B6078]">Prueba con otra búsqueda o crea una categoría.</p>
+                        </div>
+                    )
+                ) : (
+                    <div className="overflow-x-auto">
                 <Table className="w-full rounded-lg">
                     <THead>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -870,6 +957,8 @@ const Users = () => {
                         })}
                     </TBody>
                 </Table>
+                    </div>
+                )}
                 <Pagination
                     onChange={onPaginationChange}
                     currentPage={currentPage}
