@@ -31,6 +31,7 @@ import { exportStyledExcel } from '@/utils/excelExport'
 import { HiOutlineX } from 'react-icons/hi'
 import { Link, useSearchParams } from 'react-router-dom'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
 
 /** Fecha guardada en el navegador, o null si no es válida. */
@@ -417,9 +418,12 @@ const Services = ({
 
     const [currentPage, setCurrentPage] = useEstadoRecordado('ServiceContact/ServiceContactHistory:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('ServiceContact/ServiceContactHistory:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('ServiceContact/ServiceContactHistory:vista', 'tarjetas')
 
     // Suponiendo que tienes un array de datos
     const data = table.getRowModel().rows // O la fuente de datos que estés utilizando
+    const filasPagina = data.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
     const totalRows = data.length
 
     // Si un filtro deja menos filas, no quedarse en una página vacía.
@@ -580,6 +584,7 @@ const Services = ({
                                 onChange={setCreationDateRange}
                             />
                         </div>
+                        <SelectorVista vista={vista} onCambio={setVista} className="ml-auto" />
                         <button
                             type="button"
                             title="Limpiar filtros"
@@ -592,7 +597,65 @@ const Services = ({
                         </button>
                     </div>
                 </div>
-                <div className="p-1 rounded-lg shadow">
+                <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                    {vista === 'tarjetas' ? (
+                        filasPagina.length ? (
+                            <ul className="flex flex-col gap-3">
+                                {filasPagina.map((row) => {
+                                    const c = row.original
+                                    const celdaNegocio = row
+                                        .getVisibleCells()
+                                        .find((x) => x.column.id === 'taller')
+                                    // Igual que la columna «Precio» de la tabla (sin suponer moneda).
+                                    const precio =
+                                        c.precio !== undefined && c.precio !== null && String(c.precio) !== ''
+                                            ? String(c.precio)
+                                            : ''
+                                    return (
+                                        <li
+                                            key={row.id}
+                                            className="flex flex-col gap-2 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-base font-semibold text-[#1F2344]">
+                                                    {c.nombre_servicio || 'Servicio sin nombre'}
+                                                </p>
+                                                <p className="mt-0.5 truncate text-sm text-[#5B6078]">
+                                                    {celdaNegocio
+                                                        ? flexRender(celdaNegocio.column.columnDef.cell, celdaNegocio.getContext())
+                                                        : c.taller || 'Sin nombre'}
+                                                    {c.ciudad_taller ? ` · ${c.ciudad_taller}` : ''}
+                                                    {c.categoria_label ? ` · ${c.categoria_label}` : ''}
+                                                </p>
+                                                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                                                    <span>
+                                                        Conductor:{' '}
+                                                        <strong className="text-[#1F2344]">
+                                                            {c.usuario?.nombre || 'Sin nombre'}
+                                                        </strong>
+                                                        {c.usuario?.email ? ` · ${c.usuario.email}` : ''}
+                                                    </span>
+                                                    <span>{formatFechaCreacionContact(c.fecha_creacion) || 'Sin fecha'}</span>
+                                                </p>
+                                            </div>
+                                            {precio ? (
+                                                <div className="shrink-0 text-right">
+                                                    <div className="text-xs text-[#5B6078]">Precio</div>
+                                                    <div className="text-base font-bold text-[#1F2344]">{precio}</div>
+                                                </div>
+                                            ) : null}
+                                        </li>
+                                    )
+                                })}
+                            </ul>
+                        ) : (
+                            <div className="px-4 py-16 text-center">
+                                <p className="text-base font-semibold text-[#1F2344]">No hay contactos aquí</p>
+                                <p className="mt-1 text-sm text-[#5B6078]">Prueba con otros filtros o limpia la búsqueda.</p>
+                            </div>
+                        )
+                    ) : (
+                        <div className="overflow-x-auto">
                     <Table className="w-full rounded-lg">
                         <THead>
                             {table.getHeaderGroups().map((headerGroup) => (
@@ -630,12 +693,7 @@ const Services = ({
                             ))}
                         </THead>
                         <TBody>
-                            {table
-                                .getRowModel()
-                                .rows.slice(
-                                    (currentPage - 1) * rowsPerPage,
-                                    currentPage * rowsPerPage,
-                                )
+                            {filasPagina
                                 .map((row) => {
                                     return (
                                         <Tr key={row.id}>
@@ -658,6 +716,8 @@ const Services = ({
                                 })}
                         </TBody>
                     </Table>
+                        </div>
+                    )}
                     <Pagination
                         onChange={onPaginationChange}
                         currentPage={currentPage}
