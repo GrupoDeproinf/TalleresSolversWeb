@@ -3,6 +3,7 @@ import { collection, getDocs } from 'firebase/firestore'
 import { db, auth } from '@/configs/firebaseAssets.config'
 import Chart from '@/components/shared/Chart'
 import DatePicker from '@/components/ui/DatePicker'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Usuario = {
     uid: string
@@ -198,18 +199,14 @@ const CertificadorDashboard = () => {
     }, [dashboardData.approved, dashboardData.total])
 
     return (
-        <div className="flex min-h-[calc(100vh-6rem)] flex-col gap-4 bg-gray-100 p-1">
+        <div className="flex min-h-[calc(100vh-6rem)] flex-col gap-4 p-1">
+            <EncabezadoApp
+                className="!mb-0"
+                titulo="Mis revisiones"
+                subtitulo="Tus decisiones sobre talleres: aprobados y rechazados."
+            />
             <section className="sv-card rounded-3xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                    <div>
-                        <h1 className="text-lg font-semibold text-gray-900">
-                            Dashboard del certificador
-                        </h1>
-                        <p className="mt-1 text-sm text-gray-600">
-                            Vista simple de tus decisiones sobre talleres: aprobados
-                            y rechazados.
-                        </p>
-                    </div>
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-end">
                     <div className="flex w-full gap-2 md:w-auto">
                         <div className="w-full md:w-[10rem]">
                             <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">

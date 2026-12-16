@@ -16,6 +16,7 @@ const ServiceContact = () => {
         <div>
             <EncabezadoLista
                 titulo="Contactos a talleres"
+                subtitulo="Cada vez que un conductor contacta a un taller desde la app"
                 busqueda={busqueda}
                 placeholder="Servicio, negocio, precio, usuario, correo, ids…"
                 onBusqueda={setBusqueda}

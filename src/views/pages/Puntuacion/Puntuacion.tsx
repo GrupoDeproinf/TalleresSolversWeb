@@ -25,7 +25,7 @@ import {
 import { db } from '@/configs/firebaseAssets.config'
 import toast from '@/components/ui/toast'
 import Notification from '@/components/ui/Notification'
-import { HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi'
+import { HiOutlineSearch } from 'react-icons/hi'
 import { exportStyledExcel } from '@/utils/excelExport'
 import { FaRegStar, FaStar } from 'react-icons/fa'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
@@ -35,6 +35,7 @@ import {
     tallerDeRegistro,
 } from '@/utils/talleresActivos'
 import { Link } from 'react-router-dom'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Calificacion = {
     nombre_taller?: string
@@ -393,20 +394,9 @@ const Puntuacion = () => {
     return (
         <>
             <div>
+                <EncabezadoApp titulo="Puntuación de negocios" subtitulo="Cómo califican los conductores a cada negocio" onActualizar={handleRefresh} />
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-4xl font-bold text-[#151D61]">
-                            Puntuación de negocios
-                        </h1>
-                        <button
-                            type="button"
-                            title="Actualizar datos desde el servidor"
-                            aria-label="Actualizar datos desde el servidor"
-                            onClick={handleRefresh}
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
-                        >
-                            <HiOutlineRefresh className="h-5 w-5" />
-                        </button>
                     </div>
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
                         <div className="flex flex-wrap items-center gap-2">
