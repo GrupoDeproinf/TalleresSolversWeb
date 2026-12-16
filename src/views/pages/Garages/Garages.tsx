@@ -209,6 +209,81 @@ const PLAN_ESTADO_FILTER_OPTIONS: { value: '' | 'activo' | 'suspendido'; label: 
     { value: 'suspendido', label: 'SUSPENDIDO' },
 ]
 
+// Grupos de la lista lateral (vista tipo app). Se calculan aquí, sobre los
+// negocios ya cargados, sin consultas nuevas.
+type GrupoNegocios =
+    | 'todos'
+    | 'atender'
+    | 'revision'
+    | 'documentos'
+    | 'aprobados'
+    | 'rechazados'
+    | 'vencido'
+    | 'vence_hoy'
+
+const GRUPOS_NEGOCIOS: { id: GrupoNegocios; label: string; ayuda: string }[] = [
+    { id: 'atender', label: 'Por atender', ayuda: 'En revisión o esperando documentos' },
+    { id: 'revision', label: 'En revisión', ayuda: 'Listos para aprobar o rechazar' },
+    { id: 'documentos', label: 'Esperando docs', ayuda: 'Les falta subir documentos' },
+    { id: 'aprobados', label: 'Aprobados', ayuda: 'Publicados en la app' },
+    { id: 'rechazados', label: 'Rechazados', ayuda: 'No aprobados' },
+    { id: 'vencido', label: 'Plan vencido', ayuda: 'Aprobados con el plan vencido' },
+    { id: 'vence_hoy', label: 'Vence hoy', ayuda: 'Su plan vence hoy' },
+    { id: 'todos', label: 'Todos', ayuda: 'Sin filtrar' },
+]
+
+function esMismoDia(a: Date, b: Date): boolean {
+    return (
+        a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate()
+    )
+}
+
+function enGrupo(g: Garage, grupo: GrupoNegocios): boolean {
+    const st = String(g.status ?? '').trim()
+    switch (grupo) {
+        case 'todos':
+            return true
+        case 'atender':
+            return st === 'En espera por aprobación' || st === 'En espera de documentos'
+        case 'revision':
+            return st === 'En espera por aprobación'
+        case 'documentos':
+            return st === 'En espera de documentos'
+        case 'aprobados':
+            return st === 'Aprobado'
+        case 'rechazados':
+            return st === 'Rechazado'
+        case 'vencido':
+            return st === 'Aprobado' && getPlanActividadKey(g) === 'suspendido'
+        case 'vence_hoy': {
+            const fin = timestampLikeToMs(g.subscripcion_actual?.fecha_fin)
+            return Boolean(fin) && esMismoDia(new Date(fin), new Date())
+        }
+        default:
+            return true
+    }
+}
+
+/** Píldora de estado de aprobación (colores de la app móvil). */
+function pildoraEstado(status: string | undefined): { texto: string; clase: string } {
+    switch (String(status ?? '').trim()) {
+        case 'Aprobado':
+            return { texto: 'Aprobado', clase: 'bg-[#E7F6EE] text-[#1E7F46]' }
+        case 'En espera por aprobación':
+            return { texto: 'En revisión', clase: 'bg-[#E8EAFB] text-[#000B7E]' }
+        case 'En espera de documentos':
+            return { texto: 'Esperando docs', clase: 'bg-[#FFF4E0] text-[#955800]' }
+        case 'Rechazado':
+            return { texto: 'Rechazado', clase: 'bg-[#FDECEC] text-[#C62828]' }
+        case 'Eliminado':
+            return { texto: 'Eliminado', clase: 'bg-gray-100 text-gray-500' }
+        default:
+            return { texto: String(status ?? '—') || '—', clase: 'bg-gray-100 text-gray-600' }
+    }
+}
+
 function getPlanNombreGarage(g: Garage): string {
     const n = g.subscripcion_actual?.nombre
     return String(n ?? '').trim() || '—'
@@ -462,6 +537,31 @@ const Garages = () => {
     const [selectedPerson, setSelectedPerson] = useState<Garage | null>(null)
     const [showEliminados, setShowEliminados] = useState(false) // Estado para mostrar/ocultar talleres eliminados
     const [filterCiudad, setFilterCiudad] = useEstadoRecordado('Garages:ciudad', '')
+    // Vista tipo app: tarjetas (por defecto) o la tabla de siempre.
+    const [vistaNegocios, setVistaNegocios] = useEstadoRecordado<'tarjetas' | 'tabla'>(
+        'Garages:vista',
+        'tarjetas',
+    )
+    // Grupo de la lista lateral. Si llega ?estado=… (alertas del resumen) manda.
+    const grupoDeUrl: GrupoNegocios =
+        estadoEnUrl === 'En espera por aprobación'
+            ? 'revision'
+            : estadoEnUrl === 'Aprobado'
+              ? 'aprobados'
+              : estadoEnUrl === 'Vencidos'
+                ? 'vence_hoy'
+                : 'todos'
+    const [grupo, setGrupo] = useEstadoRecordado<GrupoNegocios>(
+        estadoEnUrl ? `Garages:grupo:${estadoEnUrl}` : 'Garages:grupo',
+        grupoDeUrl,
+    )
+    // Al entrar desde una alerta (?estado=…) manda la URL, aunque antes se
+    // hubiera cambiado de grupo con esa misma alerta.
+    useEffect(() => {
+        if (estadoEnUrl) setGrupo(grupoDeUrl)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+    const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
     const [filterPlanActividad, setFilterPlanActividad] = useEstadoRecordado<
         '' | 'activo' | 'suspendido'
     >('Garages:plan', '')
@@ -710,8 +810,9 @@ const Garages = () => {
 
                 // Si showEliminados es true: solo eliminados; si es false: solo no eliminados
                 if (showEliminados ? garageData.status === 'Eliminado' : garageData.status !== 'Eliminado') {
-                    // Si el filtro de estado es "Vencidos", solo incluir talleres cuyo plan vence hoy
-                    if (statusFilter === 'Vencidos') {
+                    // «Vence hoy» ahora es un grupo de la lista (en el cliente):
+                    // la carga ya no depende de un filtro guardado de antes.
+                    if (isCertifier && statusFilter === 'Vencidos') {
                         const subs = garageData.subscripcion_actual
                         if (subs && subs.fecha_fin instanceof Timestamp) {
                             const fechaFin = subs.fecha_fin.toDate()
@@ -733,7 +834,8 @@ const Garages = () => {
         }
     }
 
-    const garagesDisplayed = useMemo(() => {
+    // Antes del grupo: sobre esta lista se cuentan los grupos.
+    const garagesSinGrupo = useMemo(() => {
         return dataGarages.filter((g) => {
             if (filterCiudad && String(g.estado ?? '') !== filterCiudad) {
                 return false
@@ -746,6 +848,27 @@ const Garages = () => {
             return true
         })
     }, [dataGarages, filterCiudad, filterPlanActividad])
+
+    // El certificador solo recibe negocios en revisión: no usa grupos. Un
+    // valor guardado que ya no existe cuenta como «Todos».
+    const grupoValido: GrupoNegocios = GRUPOS_NEGOCIOS.some((g) => g.id === grupo)
+        ? grupo
+        : 'todos'
+    const grupoActivo: GrupoNegocios = isCertifier ? 'todos' : grupoValido
+
+    const garagesDisplayed = useMemo(
+        () => garagesSinGrupo.filter((g) => enGrupo(g, grupoActivo)),
+        [garagesSinGrupo, grupoActivo],
+    )
+
+    const conteoGrupos = useMemo(() => {
+        const c = {} as Record<GrupoNegocios, number>
+        for (const gr of GRUPOS_NEGOCIOS) c[gr.id] = 0
+        for (const g of garagesSinGrupo) {
+            for (const gr of GRUPOS_NEGOCIOS) if (enGrupo(g, gr.id)) c[gr.id]++
+        }
+        return c
+    }, [garagesSinGrupo])
 
     const navigate = useNavigate()
 
@@ -762,6 +885,12 @@ const Garages = () => {
             return
         }
         setFiltering(buildColumnFilters({ status: statusFilter }))
+    }, [isCertifier, statusFilter])
+
+    // Los grupos de la lista lateral reemplazan al selector «Aprobación»:
+    // un valor guardado de antes no debe seguir filtrando a escondidas.
+    useEffect(() => {
+        if (!isCertifier && statusFilter) setStatusFilter('')
     }, [isCertifier, statusFilter])
 
     useEffect(() => {
@@ -795,8 +924,8 @@ const Garages = () => {
         if (searchTerm) {
             fileName += `_filtro_${searchTerm.slice(0, 24)}`
         }
-        if (statusFilter) {
-            fileName += `_aprob_${statusFilter.replace(/\s+/g, '_')}`
+        if (!isCertifier && grupoValido !== 'todos') {
+            fileName += `_${grupoValido}`
         }
         if (filterCiudad) {
             fileName += `_ciudad_${filterCiudad.replace(/\s+/g, '_')}`
@@ -1733,7 +1862,9 @@ const Garages = () => {
             return
         }
         setCurrentPage(1)
-    }, [filterCiudad, filterPlanActividad])
+        // Al cambiar de grupo no quedan seleccionados negocios que ya no se ven.
+        setRowSelection({})
+    }, [filterCiudad, filterPlanActividad, grupo])
 
     useEffect(() => {
         if (!dialogIsOpen || !selectedPerson) {
@@ -1826,7 +1957,7 @@ const Garages = () => {
         Boolean(filterCiudad) ||
         Boolean(filterPlanActividad) ||
         Boolean(searchTerm.trim()) ||
-        (!isCertifier && Boolean(statusFilter))
+        (!isCertifier && grupoValido !== 'todos')
 
     const clearGarageFilters = () => {
         setCreationDateRange([null, null])
@@ -1834,6 +1965,7 @@ const Garages = () => {
         setFilterPlanActividad('')
         setSearchTerm('')
         if (!isCertifier) {
+            setGrupo('todos')
             setStatusFilter('')
             setFiltering(buildColumnFilters({ status: '', dateFrom: '', dateTo: '' }))
         } else {
@@ -1847,76 +1979,231 @@ const Garages = () => {
         }
     }
 
+    const filasPagina = table.getRowModel().rows.slice(startIndex, endIndex)
+    const puedeSeleccionar = !isCertifier && !isSupportRole
+
+    const tarjetaNegocio = (row: (typeof filasPagina)[number]) => {
+        const g = row.original
+        const isEliminado = g.status === 'Eliminado'
+        const pildora = pildoraEstado(g.status)
+        const activo = getPlanActividadKey(g) === 'activo'
+        const fin = timestampLikeToMs(g.subscripcion_actual?.fecha_fin)
+        const celdaAcciones = row
+            .getVisibleCells()
+            .find((c) => c.column.id === 'acciones')
+        const celdaSeleccion = row
+            .getVisibleCells()
+            .find((c) => c.column.id === 'select')
+        return (
+            <li
+                key={row.id}
+                className={`group flex items-center gap-3 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm transition sm:gap-4 sm:p-4 ${
+                    isEliminado
+                        ? 'opacity-60'
+                        : 'cursor-pointer hover:border-[#151D61]/30 hover:shadow-md'
+                }`}
+                title={isEliminado ? undefined : 'Abrir perfil'}
+                onClick={() => {
+                    if (!isEliminado) abrirPerfil(g)
+                }}
+            >
+                {puedeSeleccionar && celdaSeleccion ? (
+                    <div onClick={(e) => e.stopPropagation()}>
+                        {flexRender(
+                            celdaSeleccion.column.columnDef.cell,
+                            celdaSeleccion.getContext(),
+                        )}
+                    </div>
+                ) : null}
+                {g.image_perfil ? (
+                    <img
+                        src={g.image_perfil}
+                        alt=""
+                        className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-[#E3E5EE]"
+                    />
+                ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F5F6FA] text-[#151D61]">
+                        <GiMechanicGarage className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                )}
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <p
+                            className={`truncate text-base font-semibold text-[#1F2344] ${
+                                isEliminado ? 'line-through' : ''
+                            }`}
+                        >
+                            {g.nombre || 'Sin nombre'}
+                        </p>
+                        <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${pildora.clase}`}
+                        >
+                            {pildora.texto}
+                        </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-sm text-[#5B6078]">
+                        {[g.rif, g.estado, g.phone].filter(Boolean).join(' · ') ||
+                            '—'}
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                        <span>
+                            Plan{' '}
+                            <strong className="text-[#1F2344]">
+                                {getPlanNombreGarage(g)}
+                            </strong>
+                        </span>
+                        <span
+                            className={
+                                activo
+                                    ? 'font-semibold text-[#1E7F46]'
+                                    : 'font-semibold text-[#955800]'
+                            }
+                        >
+                            {fin
+                                ? `${activo ? 'Vence' : 'Venció'} el ${dayjs(fin).format('DD/MM/YYYY')}`
+                                : 'Sin plan activo'}
+                        </span>
+                        {g.certificador_nombre ? (
+                            <span>Certificador: {g.certificador_nombre}</span>
+                        ) : null}
+                    </p>
+                </div>
+                {celdaAcciones ? (
+                    <div
+                        className="flex shrink-0 items-center gap-2 text-lg"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {flexRender(
+                            celdaAcciones.column.columnDef.cell,
+                            celdaAcciones.getContext(),
+                        )}
+                    </div>
+                ) : null}
+            </li>
+        )
+    }
+
     return (
         <>
-            <div className="mb-6 flex flex-col gap-3">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex shrink-0 items-center gap-2">
-                        <h1 className="text-3xl font-bold text-[#151D61] sm:text-4xl">
+            {/* Cabecera con la línea de la app móvil: azul marino y amarillo. */}
+            <div className="sv-pantalla-app mb-4 overflow-hidden rounded-3xl bg-[#151D61] px-5 pb-5 pt-5 text-white shadow-sm sm:px-7">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                    <div>
+                        <h1 className="sv-sin-raya text-3xl font-extrabold leading-tight text-[#FCC800] sm:text-4xl">
                             Negocios
                         </h1>
+                        <p className="mt-1 text-sm text-[#C5C8DA] sm:text-base">
+                            {isCertifier
+                                ? 'Negocios en revisión de tu zona'
+                                : 'Gestión y validación de negocios registrados'}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             title="Actualizar datos desde el servidor"
                             aria-label="Actualizar datos desde el servidor"
                             onClick={handleRefresh}
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 text-white transition hover:bg-white/10"
                         >
                             <HiOutlineRefresh className="h-5 w-5" />
                         </button>
                         {isAdminUser ? (
-                            <Button
-                                size="sm"
-                                variant="default"
-                                loading={reconstruyendoIndice}
+                            <button
+                                type="button"
+                                disabled={reconstruyendoIndice}
                                 title="Reconstruye el índice ligero de negocios"
                                 onClick={handleReconstruirIndice}
+                                className="h-10 rounded-full border border-white/25 px-4 text-sm font-medium text-white transition hover:bg-white/10 disabled:opacity-50"
                             >
-                                Reconstruir índice
-                            </Button>
+                                {reconstruyendoIndice ? 'Reconstruyendo…' : 'Reconstruir índice'}
+                            </button>
                         ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
-                        {!isCertifier && !isSupportRole && (
-                            <Button
-                                className="h-10 shrink-0 whitespace-nowrap px-3 text-sm text-white hover:opacity-80 sm:px-4"
-                                style={{ backgroundColor: '#B91C1C' }}
-                                disabled={
-                                    selectedGaragesCount === 0 || isBulkDeleting
-                                }
-                                loading={isBulkDeleting}
-                                onClick={openBulkDeleteDialog}
-                            >
-                                Eliminar Negocios
-                                {selectedGaragesCount > 0
-                                    ? ` (${selectedGaragesCount})`
-                                    : ''}
-                            </Button>
-                        )}
-                        <Button
-                            className="h-10 shrink-0 whitespace-nowrap px-3 text-sm text-white hover:opacity-80 sm:px-4"
-                            style={{ backgroundColor: '#151D61' }}
-                            onClick={() => setDrawerCreateIsOpen(true)}
-                        >
-                            Crear Negocio
-                        </Button>
                         <button
                             type="button"
-                            style={{ backgroundColor: '#10B981' }}
-                            className="h-10 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-medium text-white shadow-md transition duration-200 hover:opacity-90 sm:px-4"
-                            title="Exporta los negocios que ves en la tabla, con los filtros actuales"
+                            className="h-10 rounded-full border border-white/25 px-4 text-sm font-medium text-white transition hover:bg-white/10"
+                            title="Exporta los negocios que ves, con los filtros actuales"
                             onClick={handleExportToExcel}
                         >
                             Exportar Excel
                         </button>
+                        {!isCertifier && !isSupportRole && selectedGaragesCount > 0 ? (
+                            <button
+                                type="button"
+                                disabled={isBulkDeleting}
+                                onClick={openBulkDeleteDialog}
+                                className="h-10 rounded-full bg-[#C62828] px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                            >
+                                {isBulkDeleting
+                                    ? 'Eliminando…'
+                                    : `Eliminar (${selectedGaragesCount})`}
+                            </button>
+                        ) : null}
+                        <button
+                            type="button"
+                            className="h-10 rounded-full bg-[#FCC800] px-5 text-sm font-bold text-[#151D61] shadow-sm transition hover:bg-[#E6BF00]"
+                            onClick={() => setDrawerCreateIsOpen(true)}
+                        >
+                            Crear negocio
+                        </button>
                     </div>
                 </div>
+            </div>
 
-                <div
-                    className="flex flex-wrap items-end gap-2"
-                    data-tour="negocios-filtros"
-                >
+            {/* Buscador en píldora + filtros que se despliegan. */}
+            <div className="mb-4 rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                <div className="flex flex-wrap items-center gap-2" data-tour="negocios-filtros">
+                    <div className="relative min-w-[12rem] flex-1">
+                        <HiOutlineSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8A90A6]" />
+                        <input
+                            type="text"
+                            placeholder="Nombre, RIF, teléfono o correo"
+                            className="h-11 w-full rounded-full border-0 bg-[#F5F6FA] py-2 pl-11 pr-4 text-sm text-[#1F2344] placeholder:text-[#8A90A6] focus:outline-none focus:ring-2 focus:ring-[#151D61]/25"
+                            value={searchTerm}
+                            onChange={handleSearchChange}
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setFiltrosAbiertos((v) => !v)}
+                        aria-expanded={filtrosAbiertos}
+                        className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${
+                            filtrosAbiertos || hayFiltrosToolbar
+                                ? 'border-[#151D61] bg-[#151D61] text-white'
+                                : 'border-[#E3E5EE] bg-white text-[#1F2344] hover:border-[#151D61]/40'
+                        }`}
+                    >
+                        Filtros
+                    </button>
+                    {hayFiltrosToolbar ? (
+                        <button
+                            type="button"
+                            onClick={clearGarageFilters}
+                            className="h-11 rounded-full px-3 text-sm font-medium text-[#5B6078] hover:text-[#151D61]"
+                        >
+                            Limpiar
+                        </button>
+                    ) : null}
+                    <div className="ml-auto inline-flex h-11 rounded-full bg-[#F5F6FA] p-1" role="group" aria-label="Vista">
+                        {(['tarjetas', 'tabla'] as const).map((v) => (
+                            <button
+                                key={v}
+                                type="button"
+                                aria-pressed={vistaNegocios === v}
+                                onClick={() => setVistaNegocios(v)}
+                                className={`rounded-full px-4 text-sm font-semibold transition ${
+                                    vistaNegocios === v
+                                        ? 'bg-white text-[#151D61] shadow-sm'
+                                        : 'text-[#5B6078] hover:text-[#151D61]'
+                                }`}
+                            >
+                                {v === 'tarjetas' ? 'Lista' : 'Tabla'}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                {filtrosAbiertos ? (
+                    <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[#E3E5EE] pt-3">
                     <div className="w-[13.5rem] shrink-0 sm:w-[15rem]">
                         <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
                             Creación
@@ -1932,32 +2219,6 @@ const Garages = () => {
                             onChange={handleCreationRangeChange}
                         />
                     </div>
-
-                    <div className="w-[10.5rem] shrink-0 sm:w-44">
-                        <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
-                            Aprobación
-                        </span>
-                        <Select<StatusFilterOption, false>
-                            size="sm"
-                            isSearchable={false}
-                            className="w-full"
-                            options={
-                                isCertifier
-                                    ? CERTIFIER_STATUS_FILTER_OPTIONS
-                                    : GARAGE_STATUS_FILTER_OPTIONS
-                            }
-                            value={statusFilterOption}
-                            onChange={(opt) => {
-                                if (isCertifier) return
-                                const v = opt?.value ?? ''
-                                setStatusFilter(v)
-                                setFiltering(buildColumnFilters({ status: v }))
-                            }}
-                            placeholder="Estado"
-                            isDisabled={isCertifier}
-                        />
-                    </div>
-
                     <div className="w-[9.5rem] shrink-0 sm:w-40">
                         <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
                             Ciudad
@@ -1978,7 +2239,6 @@ const Garages = () => {
                             placeholder="Ciudad"
                         />
                     </div>
-
                     <div className="w-[8.5rem] shrink-0 sm:w-36">
                         <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
                             Plan
@@ -2004,23 +2264,6 @@ const Garages = () => {
                             placeholder="Plan"
                         />
                     </div>
-
-                    <div className="w-52 shrink-0 sm:w-56">
-                        <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
-                            Buscar
-                        </span>
-                        <div className="relative">
-                            <input
-                                type="text"
-                                placeholder="Nombre, RIF, correo…"
-                                className="h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-2 text-sm shadow-sm focus:border-[#151D61] focus:outline-none focus:ring-2 focus:ring-[#151D61]/20"
-                                value={searchTerm}
-                                onChange={handleSearchChange}
-                            />
-                            <HiOutlineSearch className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                        </div>
-                    </div>
-
                     <div className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5">
                         <span className="text-[11px] font-medium text-gray-600 whitespace-nowrap sm:text-xs">
                             Eliminados
@@ -2030,23 +2273,51 @@ const Garages = () => {
                             onChange={() => setShowEliminados((prev) => !prev)}
                         />
                     </div>
-
-                    <button
-                        type="button"
-                        title="Limpiar filtros"
-                        aria-label="Limpiar filtros"
-                        onClick={clearGarageFilters}
-                        disabled={!hayFiltrosToolbar}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 shadow-sm transition hover:border-[#151D61]/40 hover:bg-[#151D61]/5 hover:text-[#151D61] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        <HiOutlineX className="h-5 w-5" />
-                    </button>
-                </div>
+                    </div>
+                ) : null}
             </div>
-            <div
-                className="relative p-3 rounded-lg shadow min-h-[200px]"
-                data-tour="negocios-tabla"
-            >
+
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+                {!isCertifier ? (
+                    <nav
+                        aria-label="Grupos de negocios"
+                        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:sticky lg:top-4 lg:mx-0 lg:w-60 lg:shrink-0 lg:flex-col lg:overflow-visible lg:rounded-3xl lg:border lg:border-[#E3E5EE] lg:bg-white lg:p-2 lg:shadow-sm"
+                    >
+                        {GRUPOS_NEGOCIOS.map((gr) => {
+                            const activo = grupoValido === gr.id
+                            return (
+                                <button
+                                    key={gr.id}
+                                    type="button"
+                                    title={gr.ayuda}
+                                    aria-pressed={activo}
+                                    onClick={() => setGrupo(gr.id)}
+                                    className={`flex shrink-0 items-center justify-between gap-3 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition lg:w-full ${
+                                        activo
+                                            ? 'bg-[#151D61] text-white shadow-sm'
+                                            : 'bg-white text-[#1F2344] hover:bg-[#F5F6FA] lg:bg-transparent'
+                                    }`}
+                                >
+                                    <span>{gr.label}</span>
+                                    <span
+                                        className={`min-w-[1.75rem] rounded-full px-2 py-0.5 text-center text-xs ${
+                                            activo
+                                                ? 'bg-[#FCC800] text-[#151D61]'
+                                                : 'bg-[#F5F6FA] text-[#5B6078]'
+                                        }`}
+                                    >
+                                        {conteoGrupos[gr.id] ?? 0}
+                                    </span>
+                                </button>
+                            )
+                        })}
+                    </nav>
+                ) : null}
+
+                <div
+                    className="relative min-h-[200px] min-w-0 flex-1 rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4"
+                    data-tour="negocios-tabla"
+                >
                 {isLoading && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/70 z-10">
                         <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-3" />
@@ -2055,6 +2326,26 @@ const Garages = () => {
                         </p>
                     </div>
                 )}
+                    {vistaNegocios === 'tarjetas' ? (
+                        filasPagina.length ? (
+                            <ul className="flex flex-col gap-3">
+                                {filasPagina.map((row) => tarjetaNegocio(row))}
+                            </ul>
+                        ) : !isLoading ? (
+                            <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+                                <GiMechanicGarage className="mb-3 h-10 w-10 text-[#C5C8DA]" aria-hidden="true" />
+                                <p className="text-base font-semibold text-[#1F2344]">
+                                    No hay negocios aquí
+                                </p>
+                                <p className="mt-1 text-sm text-[#5B6078]">
+                                    {hayFiltrosToolbar
+                                        ? 'Prueba con otro grupo o limpia los filtros.'
+                                        : 'Cuando se registren negocios los verás en esta lista.'}
+                                </p>
+                            </div>
+                        ) : null
+                    ) : (
+                        <div className="overflow-x-auto">
                 <Table className="w-full rounded-lg">
                     <THead>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -2137,6 +2428,8 @@ const Garages = () => {
                             })}
                     </TBody>
                 </Table>
+                        </div>
+                    )}
                 <Pagination
                     onChange={onPaginationChange}
                     currentPage={currentPage}
@@ -2144,6 +2437,7 @@ const Garages = () => {
                     rowsPerPage={rowsPerPage}
                     onRowsPerPageChange={onRowsPerPageChange}
                 />
+                </div>
             </div>
             <Dialog
                 isOpen={!!renovarDe}
