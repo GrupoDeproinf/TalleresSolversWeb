@@ -75,6 +75,7 @@ import {
     getPrefixedDocumentPrefix,
 } from '@/utils/prefixedDocumentId'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Person = {
@@ -1499,6 +1500,8 @@ const Users = () => {
 
     const [currentPage, setCurrentPage] = useEstadoRecordado('Users/Users:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('Users/Users:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('Users/Users:vista', 'tarjetas')
 
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -1718,6 +1721,7 @@ const Users = () => {
                             onChange={setCreationDateRange}
                         />
                     </div>
+                    <SelectorVista vista={vista} onCambio={setVista} className="ml-auto" />
                     <button
                         type="button"
                         title="Limpiar filtros"
@@ -1735,7 +1739,75 @@ const Users = () => {
                     Cargando usuarios y conteo de vehículos…
                 </p>
             ) : null}
-            <div className="p-3 rounded-lg shadow">
+            <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                {vista === 'tarjetas' ? (
+                    data.length ? (
+                        <>
+                        {(() => {
+                            // La misma casilla «marcar todos» de la cabecera de la tabla.
+                            const h = table
+                                .getHeaderGroups()[0]
+                                ?.headers.find((x) => x.column.id === 'select')
+                            return h ? (
+                                <label className="mb-3 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[#1F2344]">
+                                    {flexRender(h.column.columnDef.header, h.getContext())}
+                                    Marcar todos
+                                </label>
+                            ) : null
+                        })()}
+                        <ul className="flex flex-col gap-3">
+                            {data.slice(startIndex, endIndex).map((row) => {
+                                const celda = (id: string) => {
+                                    const c = row.getVisibleCells().find((x) => x.column.id === id)
+                                    return c ? flexRender(c.column.columnDef.cell, c.getContext()) : null
+                                }
+                                const u = row.original
+                                const vehiculos = u.vehiculosCount ?? 0
+                                return (
+                                    <li
+                                        key={row.id}
+                                        className="flex flex-col gap-3 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm transition hover:border-[#151D61]/30 hover:shadow-md sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                                    >
+                                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                                            {celda('select')}
+                                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#151D61] text-base font-bold text-[#FCC800]">
+                                                {getInitials(u.nombre)}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <p className="truncate text-base font-semibold text-[#1F2344]">
+                                                        {u.nombre || 'Sin nombre'}
+                                                    </p>
+                                                    <span className="rounded-full bg-[#F5F6FA] px-2.5 py-0.5 text-xs font-semibold">
+                                                        {celda('typeUser')}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-0.5 truncate text-sm text-[#5B6078]">
+                                                    {[u.cedula, u.email, u.phone].filter(Boolean).join(' · ') || '—'}
+                                                </p>
+                                                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                                                    <span>Registro: {formatUserCreatedAtDisplay(u.createdAtMs ?? 0)}</span>
+                                                    <span>
+                                                        {vehiculos} {vehiculos === 1 ? 'vehículo' : 'vehículos'}
+                                                    </span>
+                                                    <span>{celda('estado')}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="shrink-0 self-end text-lg sm:self-center">{celda('acciones')}</div>
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                        </>
+                    ) : !usersLoading ? (
+                        <div className="px-4 py-16 text-center">
+                            <p className="text-base font-semibold text-[#1F2344]">No hay usuarios aquí</p>
+                            <p className="mt-1 text-sm text-[#5B6078]">Prueba con otros filtros o limpia la búsqueda.</p>
+                        </div>
+                    ) : null
+                ) : (
+                    <div className="overflow-x-auto">
                 <Table className="w-full rounded-lg ">
                     <THead>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -1800,6 +1872,8 @@ const Users = () => {
                         })}
                     </TBody>
                 </Table>
+                    </div>
+                )}
                 <Pagination
                     onChange={onPaginationChange}
                     currentPage={currentPage}
