@@ -149,6 +149,10 @@
     background: var(--sv-navy) !important;
     color: var(--sv-yellow) !important;
 }
+/* Pestañas en píldora redonda, como los filtros de la app. */
+.tab-nav-pill {
+    border-radius: 999px;
+}
 
 /* ── Diálogos y cajones ───────────────────────────────────────────────── */
 .dialog-content {
