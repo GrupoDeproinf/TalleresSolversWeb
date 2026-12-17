@@ -92,7 +92,7 @@ const EmbudoTalleres = () => {
                 ) : !datos ? (
                     <div className="space-y-3" aria-busy="true" aria-label="Cargando el embudo">
                         {[100, 80, 60, 40, 20].map((w) => (
-                            <div key={w} className="h-9 rounded-lg bg-gray-100 animate-pulse" style={{ width: `${w}%` }} />
+                            <div key={w} className="h-9 rounded-full bg-[#E8EAF2] animate-pulse" style={{ width: `${w}%` }} />
                         ))}
                     </div>
                 ) : (
@@ -117,7 +117,7 @@ const EmbudoTalleres = () => {
                                             <div className="flex-1 min-w-0">
                                                 <div
                                                     aria-hidden
-                                                    className={`h-9 rounded-lg ${i === datos.etapas.length - 1 ? 'bg-[#FCC800]' : 'bg-[#151D61]'}`}
+                                                    className={`h-9 rounded-full ${i === datos.etapas.length - 1 ? 'bg-[#FCC800]' : 'bg-[#151D61]'}`}
                                                     style={{ width: `${ancho}%` }}
                                                 />
                                             </div>
