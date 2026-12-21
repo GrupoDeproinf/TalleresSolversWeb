@@ -27,6 +27,37 @@ export type Vencimiento = {
     telefono: string
 }
 
+/** Negocio esperando la revisión de sus documentos (fase 3: bandeja de Inicio). */
+export type NegocioPorRevisar = {
+    uid: string
+    nombre: string
+    ciudad: string
+    telefono: string
+    desde: Date | null
+    /** «En espera de documentos»: todavía no se puede aprobar. */
+    faltanDocumentos: boolean
+}
+
+/** Pago reportado que falta validar. */
+export type PagoPorValidar = {
+    uid: string
+    tallerUid: string
+    negocio: string
+    plan: string
+    metodo: string
+    fecha: Date | null
+}
+
+/** Registro de un negocio que empezó y no terminó. */
+export type RegistroSinTerminar = {
+    id: string
+    nombre: string
+    responsable: string
+    telefono: string
+    paso: number | null
+    actualizado: Date | null
+}
+
 export type PendientesAdmin = {
     listo: boolean
     /** No se pudieron leer los datos: las cifras pueden no estar completas. */
@@ -37,6 +68,11 @@ export type PendientesAdmin = {
     registrosIncompletos: number
     /** Planes que vencen en los próximos 7 días (incluye hoy), del más cercano al más lejano. */
     proximosVencimientos: Vencimiento[]
+    /** Listas para la bandeja de Inicio, del más antiguo al más reciente. */
+    porRevisar: NegocioPorRevisar[]
+    pagos: PagoPorValidar[]
+    /** Del más reciente al más antiguo (los recientes son los más fáciles de recuperar). */
+    incompletos: RegistroSinTerminar[]
 }
 
 const VACIO: PendientesAdmin = {
@@ -47,6 +83,9 @@ const VACIO: PendientesAdmin = {
     vencenHoy: 0,
     registrosIncompletos: 0,
     proximosVencimientos: [],
+    porRevisar: [],
+    pagos: [],
+    incompletos: [],
 }
 
 const DIA = 24 * 60 * 60 * 1000
@@ -59,8 +98,35 @@ const aFecha = (v: unknown): Date | null => {
         const s = Number((v as { seconds: unknown }).seconds)
         return Number.isFinite(s) ? new Date(s * 1000) : null
     }
+    // Texto ISO o milisegundos (algunas fichas guardan createdAt así).
+    if (typeof v === 'string' || typeof v === 'number') {
+        const d = new Date(v)
+        return Number.isNaN(d.getTime()) ? null : d
+    }
     return null
 }
+
+const texto = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim()
+const msDe = (d: Date | null) => (d ? d.getTime() : Number.MAX_SAFE_INTEGER)
+
+/** Registros incompletos tal como los guarda el servidor. Función pura. */
+export const registrosDesdeDocs = (
+    docs: Array<{ id: string; data: () => Record<string, unknown> }>,
+): RegistroSinTerminar[] =>
+    docs
+        .map((d) => {
+            const x = d.data() || {}
+            const paso = Number(x.paso)
+            return {
+                id: d.id,
+                nombre: texto(x.nombre) || 'Sin nombre',
+                responsable: texto(x.responsable),
+                telefono: texto(x.whatsapp) || texto(x.phone),
+                paso: Number.isFinite(paso) ? paso : null,
+                actualizado: aFecha(x.actualizadoEn) || aFecha(x.creadoEn),
+            }
+        })
+        .sort((a, b) => (b.actualizado?.getTime() || 0) - (a.actualizado?.getTime() || 0))
 
 const enEsperaDeAprobacion = (status: unknown) =>
     String(status || '').toLowerCase().includes('esper')
@@ -69,9 +135,13 @@ const enEsperaDeAprobacion = (status: unknown) =>
 export const calcularPendientes = (
     usuarios: QuerySnapshot<DocumentData>,
     subs: QuerySnapshot<DocumentData>,
-    registrosIncompletos: number,
+    incompletos: RegistroSinTerminar[],
     ahora = new Date(),
 ): PendientesAdmin => {
+    const registrosIncompletos = incompletos.length
+    const porRevisar: NegocioPorRevisar[] = []
+    const pagos: PagoPorValidar[] = []
+    const nombres = new Map<string, string>()
     const hoy = inicioDelDia(ahora)
     const enUnaSemana = new Date(hoy.getTime() + 7 * DIA)
     let enEspera = 0
@@ -82,7 +152,19 @@ export const calcularPendientes = (
         const data = d.data() as Record<string, unknown>
         const tipo = String(data.typeUser || '').trim().toLowerCase()
         if (tipo !== 'taller' || isTallerUsuarioEliminado(data.status)) return
-        if (enEsperaDeAprobacion(data.status)) enEspera += 1
+        const nombreNegocio = texto(data.nombre || data.nombre_taller) || 'Sin nombre'
+        nombres.set(d.id, nombreNegocio)
+        if (enEsperaDeAprobacion(data.status)) {
+            enEspera += 1
+            porRevisar.push({
+                uid: d.id,
+                nombre: nombreNegocio,
+                ciudad: texto(data.estado ?? data.Estado ?? data.region),
+                telefono: texto(data.whatsapp) || texto(data.phone) || texto(data.telefono),
+                desde: aFecha(data.fecha_envio_revision) || aFecha(data.createdAt),
+                faltanDocumentos: String(data.status || '').toLowerCase().includes('document'),
+            })
+        }
 
         const sub = data.subscripcion_actual as Record<string, unknown> | undefined
         const fin = aFecha(sub?.fecha_fin)
@@ -110,8 +192,21 @@ export const calcularPendientes = (
         // Mismo criterio que la lista de Validación de pagos, para que el
         // contador coincida con lo que se ve al abrirla.
         if (uid && !activos.has(uid)) return
-        if (isPendingPaymentValidationSubscription(data)) pagosPorValidar += 1
+        if (isPendingPaymentValidationSubscription(data)) {
+            pagosPorValidar += 1
+            const comprobante = (data.comprobante_pago || {}) as Record<string, unknown>
+            pagos.push({
+                uid: d.id,
+                tallerUid: uid,
+                negocio: nombres.get(uid) || texto(data.nombre_taller) || 'Sin nombre',
+                plan: texto(data.nombre),
+                metodo: texto(comprobante.metodo) || 'Sin método',
+                fecha: aFecha(data.fecha_registro) || aFecha(data.fecha_inicio) || aFecha(data.fechaCreacion),
+            })
+        }
     })
+    porRevisar.sort((a, b) => msDe(a.desde) - msDe(b.desde))
+    pagos.sort((a, b) => msDe(a.fecha) - msDe(b.fecha))
 
     proximos.sort((a, b) => a.fechaFin.getTime() - b.fechaFin.getTime())
 
@@ -123,6 +218,9 @@ export const calcularPendientes = (
         vencenHoy,
         registrosIncompletos,
         proximosVencimientos: proximos,
+        porRevisar,
+        pagos,
+        incompletos,
     }
 }
 
@@ -140,7 +238,7 @@ const emitir = (p: PendientesAdmin) => {
 const abrir = () => {
     let usuarios: QuerySnapshot<DocumentData> | null = null
     let subs: QuerySnapshot<DocumentData> | null = null
-    let incompletos = 0
+    let incompletos: RegistroSinTerminar[] = []
     // Error por fuente: el aviso se mantiene hasta que esa misma fuente
     // vuelva a responder bien.
     const fallos = { usuarios: false, subs: false }
@@ -187,7 +285,7 @@ const abrir = () => {
         onSnapshot(
             collection(db, 'RegistrosIncompletos'),
             (s) => {
-                incompletos = s.size
+                incompletos = registrosDesdeDocs(s.docs)
                 recalcular()
             },
             // Sin permiso para esta colección, el resto sigue funcionando.
