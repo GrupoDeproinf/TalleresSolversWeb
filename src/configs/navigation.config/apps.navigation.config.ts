@@ -6,13 +6,13 @@ import {
 import { NAV_ITEM_TYPE_TITLE, NAV_ITEM_TYPE_ITEM } from '@/constants/navigation.constant'
 import { ADMIN, CERTIFIER, SUPPORT, USER } from '@/constants/roles.constant'
 import type { NavigationTree } from '@/@types/navigation'
+import { RUTA_SECCION } from '@/views/secciones/rutas'
 
-// Menú agrupado por lo que hace cada persona:
-// - «Día a día»: lo que se atiende todos los días (con contadores de pendientes).
-// - «Actividad»: lo que pasa en la app (solicitudes, contactos, reseñas).
-// - «Configuración»: catálogos que se tocan de vez en cuando.
-// - «Informes»: gráficas y mapa.
-// Cada grupo solo aparece si el rol tiene al menos una entrada dentro.
+// Menú del personal: seis secciones (rediseño, fase 1). Inicio (pendientes y
+// estadísticas), Negocios (lista, mapa y registros incompletos), Pagos,
+// Usuarios, Actividad (solicitudes, contactos y reseñas) y Configuración
+// (planes, categorías y servicios publicados). El certificador ve «Mis
+// revisiones» y Negocios; soporte, Negocios y Usuarios.
 // `key` debe coincidir con la `key` de la ruta para que se marque la activa.
 const appsNavigationConfig: NavigationTree[] = [
     {
@@ -57,20 +57,20 @@ const appsNavigationConfig: NavigationTree[] = [
         ],
     },
     {
-        key: 'grupo.diaADia',
+        key: 'grupo.panel',
         path: '',
-        title: 'Día a día',
-        translateKey: 'Día a día',
+        title: 'Panel',
+        translateKey: 'Panel',
         icon: '',
         type: NAV_ITEM_TYPE_TITLE,
         authority: [ADMIN, CERTIFIER, SUPPORT],
         subMenu: [
             {
-                key: 'appsHoy.hoy',
-                path: `${APP_PREFIX_PATH}/hoy`,
+                key: 'seccion.inicio',
+                path: RUTA_SECCION.inicio,
                 title: 'Inicio',
                 translateKey: 'Inicio',
-                icon: 'svDashboard',
+                icon: 'svInicio',
                 type: NAV_ITEM_TYPE_ITEM,
                 authority: [ADMIN],
                 subMenu: [],
@@ -86,8 +86,8 @@ const appsNavigationConfig: NavigationTree[] = [
                 subMenu: [],
             },
             {
-                key: 'appsGarages.garages',
-                path: `${APP_PREFIX_PATH}/garages`,
+                key: 'seccion.negocios',
+                path: RUTA_SECCION.negocios,
                 title: 'Negocios',
                 translateKey: 'Negocios',
                 icon: 'svNegocios',
@@ -97,10 +97,10 @@ const appsNavigationConfig: NavigationTree[] = [
                 subMenu: [],
             },
             {
-                key: 'appsSubscriptions.subscriptions',
-                path: `${APP_PREFIX_PATH}/subscriptions`,
-                title: 'Validación de pagos',
-                translateKey: 'Validación de pagos',
+                key: 'seccion.pagos',
+                path: RUTA_SECCION.pagos,
+                title: 'Pagos',
+                translateKey: 'Pagos',
                 icon: 'svPagos',
                 type: NAV_ITEM_TYPE_ITEM,
                 authority: [ADMIN],
@@ -108,19 +108,8 @@ const appsNavigationConfig: NavigationTree[] = [
                 subMenu: [],
             },
             {
-                key: 'appsRegistrosIncompletos.registrosIncompletos',
-                path: `${APP_PREFIX_PATH}/registros-incompletos`,
-                title: 'Registros incompletos',
-                translateKey: 'Registros incompletos',
-                icon: 'svRegistros',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN, SUPPORT],
-                badge: 'registrosIncompletos',
-                subMenu: [],
-            },
-            {
-                key: 'appsUsers.users',
-                path: `${APP_PREFIX_PATH}/users`,
+                key: 'seccion.usuarios',
+                path: RUTA_SECCION.usuarios,
                 title: 'Usuarios',
                 translateKey: 'Usuarios',
                 icon: 'svUsuarios',
@@ -128,115 +117,22 @@ const appsNavigationConfig: NavigationTree[] = [
                 authority: [ADMIN, SUPPORT],
                 subMenu: [],
             },
-        ],
-    },
-    {
-        key: 'grupo.actividad',
-        path: '',
-        title: 'Actividad',
-        translateKey: 'Actividad',
-        icon: '',
-        type: NAV_ITEM_TYPE_TITLE,
-        authority: [ADMIN],
-        subMenu: [
             {
-                key: 'appsRequestList.requestList',
-                path: `${APP_PREFIX_PATH}/requestList`,
-                title: 'Solicitudes',
-                translateKey: 'Solicitudes',
-                icon: 'svSolicitudes',
+                key: 'seccion.actividad',
+                path: RUTA_SECCION.actividad,
+                title: 'Actividad',
+                translateKey: 'Actividad',
+                icon: 'svActividad',
                 type: NAV_ITEM_TYPE_ITEM,
                 authority: [ADMIN],
                 subMenu: [],
             },
             {
-                key: 'appsContact.ServiceContact',
-                path: `${APP_PREFIX_PATH}/ServiceContact`,
-                title: 'Contactos a talleres',
-                translateKey: 'Contactos a talleres',
-                icon: 'svContactos',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN],
-                subMenu: [],
-            },
-            {
-                key: 'appsContact.Puntuacion',
-                path: `${APP_PREFIX_PATH}/Puntuacion`,
-                title: 'Puntuación de negocios',
-                translateKey: 'Puntuación de negocios',
-                icon: 'svPuntuacion',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN],
-                subMenu: [],
-            },
-        ],
-    },
-    {
-        key: 'grupo.configuracion',
-        path: '',
-        title: 'Configuración',
-        translateKey: 'Configuración',
-        icon: '',
-        type: NAV_ITEM_TYPE_TITLE,
-        authority: [ADMIN],
-        subMenu: [
-            {
-                key: 'appsPlans.plans',
-                path: `${APP_PREFIX_PATH}/plans`,
-                title: 'Planes',
-                translateKey: 'Planes',
-                icon: 'svPlanes',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN],
-                subMenu: [],
-            },
-            {
-                key: 'appsCategory.category',
-                path: `${APP_PREFIX_PATH}/category`,
-                title: 'Categorías',
-                translateKey: 'Categorías',
-                icon: 'svCategorias',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN],
-                subMenu: [],
-            },
-            {
-                key: 'appsServicesList.servicesList',
-                path: `${APP_PREFIX_PATH}/services-list`,
-                title: 'Servicios publicados',
-                translateKey: 'Servicios publicados',
-                icon: 'svServicios',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN],
-                subMenu: [],
-            },
-        ],
-    },
-    {
-        key: 'grupo.informes',
-        path: '',
-        title: 'Informes',
-        translateKey: 'Informes',
-        icon: '',
-        type: NAV_ITEM_TYPE_TITLE,
-        authority: [ADMIN],
-        subMenu: [
-            {
-                key: 'appsSales.dashboard',
-                path: `${APP_PREFIX_PATH}/sales/dashboard`,
-                title: 'Estadísticas',
-                translateKey: 'Estadísticas',
-                icon: 'svEstadisticas',
-                type: NAV_ITEM_TYPE_ITEM,
-                authority: [ADMIN],
-                subMenu: [],
-            },
-            {
-                key: 'appsgarages_ubication.garages_ubication',
-                path: `${APP_PREFIX_PATH}/garages_ubication`,
-                title: 'Mapa de negocios',
-                translateKey: 'Mapa de negocios',
-                icon: 'svUbicacion',
+                key: 'seccion.configuracion',
+                path: RUTA_SECCION.configuracion,
+                title: 'Configuración',
+                translateKey: 'Configuración',
+                icon: 'svConfiguracion',
                 type: NAV_ITEM_TYPE_ITEM,
                 authority: [ADMIN],
                 subMenu: [],

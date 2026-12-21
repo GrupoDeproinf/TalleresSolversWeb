@@ -1,3 +1,4 @@
+import { diasHasta, fechaCorta } from '@/utils/fechas'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { APP_PREFIX_PATH } from '@/constants/route.constant'
 import Switcher from '@/components/ui/Switcher'
@@ -693,10 +694,7 @@ const ProfileGarage = () => {
 
             const endDate = subscripcionActual?.fecha_fin
 
-            if (endDate) {
-                const daysRemaining = calculateDaysRemaining(endDate)
-                setDiasRestantes(daysRemaining)
-            }
+            setDiasRestantes(endDate ? calculateDaysRemaining(endDate) : null)
 
             // Actualizar formData con los datos relevantes del usuario o taller
             setFormData({
@@ -768,21 +766,11 @@ const ProfileGarage = () => {
         value?: any
     }
 
-    const calculateDaysRemaining = (endDate: any) => {
-        const today = Math.floor(Date.now() / 1000)
-        const end = endDate.seconds
-        const timeDifference = end - today
-        const daysRemaining = Math.ceil(timeDifference / (60 * 60 * 24))
-        return daysRemaining
-    }
+    // Fechas robustas (rediseño, fase 1): antes solo se leía `.seconds` y
+    // salía «NaN/NaN/NaN» con fechas guardadas de otra forma.
+    const calculateDaysRemaining = (endDate: unknown) => diasHasta(endDate)
 
-    const formatDate = (timestamp: any) => {
-        const date = new Date(timestamp.seconds * 1000)
-        const day = String(date.getDate()).padStart(2, '0')
-        const month = String(date.getMonth() + 1).padStart(2, '0')
-        const year = date.getFullYear()
-        return `${day}/${month}/${year}`
-    }
+    const formatDate = (timestamp: unknown) => fechaCorta(timestamp, 'Sin fecha')
 
     // Función helper para extraer el nombre del archivo de una URL
     const getFileNameFromUrl = (url: string | undefined): string => {
