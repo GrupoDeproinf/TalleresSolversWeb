@@ -176,7 +176,7 @@ export const PAGO_YA_PROCESADO = 'PAGO_YA_PROCESADO'
 /** Lanzado cuando otra persona lo está validando en este momento. */
 export const PAGO_EN_CURSO = 'PAGO_EN_CURSO'
 
-const estaPorAprobar = (status: unknown) =>
+export const estaPorAprobar = (status: unknown) =>
     String(status ?? '')
         .trim()
         .toLowerCase()

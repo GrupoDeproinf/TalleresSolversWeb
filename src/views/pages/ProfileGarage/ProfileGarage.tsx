@@ -1,5 +1,6 @@
 import { diasHasta, fechaCorta } from '@/utils/fechas'
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { estaPorAprobar } from '@/utils/pagos'
 import { APP_PREFIX_PATH } from '@/constants/route.constant'
 import Switcher from '@/components/ui/Switcher'
 import { ChangeEvent } from 'react'
@@ -16,6 +17,8 @@ import {
     addDoc,
     Timestamp,
     setDoc,
+    runTransaction,
+    serverTimestamp,
 } from 'firebase/firestore'
 import Container from '@/components/shared/Container'
 import Card from '@/components/ui/Card'
@@ -193,7 +196,17 @@ function coerceFirestoreTimestamp(value: unknown): Timestamp {
 
 type HistoricoRecord = ClienteHistorico
 
-const ProfileGarage = () => {
+// Rediseño del panel (fase 2): la ficha también se abre dentro del panel
+// lateral de Negocios. Ahí recibe el negocio por props y «Volver»,
+// «Anterior» y «Siguiente» actúan sobre el panel en vez de cambiar de página.
+type ProfileGarageProps = {
+    idNegocio?: string
+    enPanel?: boolean
+    onCerrar?: () => void
+    onIrANegocio?: (id: string) => void
+}
+
+const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: ProfileGarageProps = {}) => {
     const cloudFunctions = getFunctions(app, 'us-central1')
     const sendWorkshopDecisionEmailCallable = httpsCallable(
         cloudFunctions,
@@ -308,12 +321,13 @@ const ProfileGarage = () => {
         tarjetaCreditoI: false,
     })
 
-    const path = location.pathname.substring(
-        location.pathname.lastIndexOf('/') + 1,
-    )
+    const path =
+        idNegocio ||
+        location.pathname.substring(location.pathname.lastIndexOf('/') + 1)
     const navigate = useNavigate()
     const ubicacion = useLocation()
     const userAuthority = useAppSelector((state) => state.auth.user.authority)
+    const userNameSesion = useAppSelector((state) => state.auth.user.userName)
     const isSupportRole = userAuthority?.includes(SUPPORT)
     const isAdminRole = userAuthority?.includes(ADMIN)
 
@@ -328,11 +342,15 @@ const ProfileGarage = () => {
         (ubicacion.state as { desdeCola?: boolean } | null)?.desdeCola,
     )
     const cola = useMemo(
-        () => (vieneDeLaLista ? posicionEnCola(path) : null),
-        [path, vieneDeLaLista],
+        () => (vieneDeLaLista || enPanel ? posicionEnCola(path) : null),
+        [path, vieneDeLaLista, enPanel],
     )
     const irANegocio = (id: string | null) => {
         if (!id) return
+        if (enPanel && onIrANegocio) {
+            onIrANegocio(id)
+            return
+        }
         // Conserva la pestaña (?tab=...) para revisar varios seguidos.
         navigate(`/profilegarage/${id}${window.location.search}`, {
             state: { desdeCola: true },
@@ -813,6 +831,7 @@ const ProfileGarage = () => {
         }
     }
 
+    const registrandoPagoRef = useRef(false)
     const handleSubscribe = async (plan: any) => {
         if (isSupportRole) {
             toast.push(
@@ -859,6 +878,67 @@ const ProfileGarage = () => {
                     fecha_inicio: Timestamp.fromDate(fechaInicio),
                     fecha_fin: Timestamp.fromDate(fechaFin),
                 }),
+            }
+
+            // U4 (fase 2): un plan de pago asignado desde el panel queda como
+            // pago por validar, igual que uno reportado desde la app: no
+            // reemplaza el plan actual ni queda vigente sin cobro. Se valida en
+            // «Plan y pagos» de esta misma ficha (o en Pagos), y ahí empieza.
+            if (!isFreePlan) {
+                // Todo en una transacción: la suscripción y el aviso de pago
+                // pendiente se guardan juntos o ninguno. Si ya hay otro pago
+                // por validar de este negocio, no se registra uno nuevo encima.
+                if (registrandoPagoRef.current) return
+                registrandoPagoRef.current = true
+                try {
+                    await runTransaction(db, async (tx) => {
+                        const usuario = await tx.get(usuarioDocRef)
+                        const pendiente = (usuario.data() as Record<string, unknown> | undefined)
+                            ?.pago_pendiente as { uid?: unknown } | undefined
+                        const uidPendiente = String(pendiente?.uid || '').trim()
+                        if (uidPendiente) {
+                            const previo = await tx.get(doc(db, 'Subscripciones', uidPendiente))
+                            if (previo.exists() && estaPorAprobar(previo.data()?.status)) {
+                                throw new Error('HAY_PAGO_PENDIENTE')
+                            }
+                        }
+                        tx.set(newSubscriptionRef, {
+                            ...subscriptionData,
+                            fecha_registro: Timestamp.now(),
+                            origen: 'panel',
+                        })
+                        tx.update(usuarioDocRef, {
+                            pago_pendiente: {
+                                uid: newSubscriptionRef.id,
+                                nombre: plan.nombre,
+                                metodo: 'Registrado en el panel',
+                                fecha_registro: Timestamp.now(),
+                            },
+                        })
+                    })
+                } catch (e) {
+                    if (e instanceof Error && e.message === 'HAY_PAGO_PENDIENTE') {
+                        toast.push(
+                            <Notification title="Ya hay un pago por validar" type="warning">
+                                Este negocio tiene otro pago pendiente. Valídalo o recházalo en
+                                «Plan y pagos» antes de registrar uno nuevo.
+                            </Notification>,
+                        )
+                        return
+                    }
+                    throw e
+                } finally {
+                    registrandoPagoRef.current = false
+                }
+                await getData()
+                onDialogClosesub()
+                toast.push(
+                    <Notification title="Pago por validar" type="success">
+                        Quedó registrado el plan {plan.nombre} como pago por validar. Su plan
+                        actual sigue igual hasta que lo valides en «Plan y pagos».
+                    </Notification>,
+                )
+                return
             }
 
             await setDoc(newSubscriptionRef, subscriptionData)
@@ -1416,8 +1496,8 @@ const ProfileGarage = () => {
     const onDialogClose = () => setDialogOpen(false)
     const onEdit = () => setEditModalOpen(true)
 
-    const openWorkshopReviewModal = () => {
-        setReviewAction('')
+    const openWorkshopReviewModal = (accion: 'Aprobado' | 'Rechazado' | '' = '') => {
+        setReviewAction(accion)
         setReviewReason('')
         setRevisionTerminada(null)
         setReviewDecisionModalOpen(true)
@@ -1459,6 +1539,10 @@ const ProfileGarage = () => {
             await updateDoc(docRef, {
                 status: reviewAction,
                 motivoRechazo,
+                // U15: quién decidió y cuándo («Mis revisiones» lo cuenta).
+                decision_por_uid: auth.currentUser?.uid || '',
+                decision_por_nombre: String(userNameSesion || auth.currentUser?.email || ''),
+                fecha_decision: serverTimestamp(),
             })
 
             setData((prev) =>
@@ -2205,7 +2289,11 @@ const ProfileGarage = () => {
                     {canGoBack && (
                         <button
                             type="button"
-                            onClick={() => navigate(`${APP_PREFIX_PATH}/garages`)}
+                            onClick={() =>
+                                enPanel && onCerrar
+                                    ? onCerrar()
+                                    : navigate(`${APP_PREFIX_PATH}/garages`)
+                            }
                             className="flex items-center rounded-full border border-[#E3E5EE] bg-white px-4 py-2 text-sm font-semibold text-[#151D61] shadow-sm transition duration-200 hover:border-[#151D61]/40"
                         >
                             <FaArrowLeft className="mr-2" />
@@ -2251,18 +2339,29 @@ const ProfileGarage = () => {
                     <div className="bg-[#151D61] px-5 pb-5 pt-4 text-white">
                         <div className="flex justify-end gap-2">
                             {canReviewWorkshop && data && !isDeletedStatus && !isApprovedStatus && (
-                                <button
-                                    type="button"
-                                    data-tour="perfil-revisar"
-                                    className={
-                                        isPendingApprovalStatus
-                                            ? 'rounded-full bg-[#FCC800] px-4 py-2 text-sm font-bold text-[#151D61] hover:bg-[#E6BF00]'
-                                            : 'rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10'
-                                    }
-                                    onClick={openWorkshopReviewModal}
-                                >
-                                    Revisar taller
-                                </button>
+                                <>
+                                    {/* Fase 2: Aprobar y Rechazar directos; el diálogo solo
+                                        confirma (y pide el motivo al rechazar). */}
+                                    <button
+                                        type="button"
+                                        data-tour="perfil-revisar"
+                                        className={
+                                            isPendingApprovalStatus
+                                                ? 'rounded-full bg-[#FCC800] px-4 py-2 text-sm font-bold text-[#151D61] hover:bg-[#E6BF00]'
+                                                : 'rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10'
+                                        }
+                                        onClick={() => openWorkshopReviewModal('Aprobado')}
+                                    >
+                                        Aprobar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"
+                                        onClick={() => openWorkshopReviewModal('Rechazado')}
+                                    >
+                                        Rechazar
+                                    </button>
+                                </>
                             )}
                             <button
                                 type="button"
@@ -2690,10 +2789,18 @@ const ProfileGarage = () => {
                 <>
                 <div className="p-6">
                     <h5 className="text-lg font-semibold text-gray-900">
-                        Revisión del taller
+                        {reviewAction === 'Aprobado'
+                            ? `¿Aprobar ${data?.nombre || 'este negocio'}?`
+                            : reviewAction === 'Rechazado'
+                              ? `¿Rechazar ${data?.nombre || 'este negocio'}?`
+                              : 'Revisión del taller'}
                     </h5>
                     <p className="mt-1 text-sm text-gray-600">
-                        Selecciona si deseas aprobar o rechazar este taller.
+                        {reviewAction === 'Aprobado'
+                            ? 'Se activan sus servicios y su plan, y se le avisa por correo y en la app.'
+                            : reviewAction === 'Rechazado'
+                              ? 'Se le avisa por correo con el motivo para que lo corrija.'
+                              : 'Selecciona si deseas aprobar o rechazar este taller.'}
                     </p>
 
                     <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2756,7 +2863,11 @@ const ProfileGarage = () => {
                         loading={isSubmittingReview}
                         onClick={handleWorkshopReviewSubmit}
                     >
-                        Guardar decisión
+                        {reviewAction === 'Aprobado'
+                            ? 'Sí, aprobar'
+                            : reviewAction === 'Rechazado'
+                              ? 'Sí, rechazar'
+                              : 'Guardar decisión'}
                     </Button>
                 </div>
                 </>
@@ -3898,5 +4009,7 @@ const ProfileGaragePorId = () => {
     const { id } = useParams()
     return <ProfileGarage key={id} />
 }
+
+export { ProfileGarage }
 
 export default ProfileGaragePorId

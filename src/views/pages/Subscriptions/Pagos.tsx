@@ -1,7 +1,8 @@
 // Validación de pagos: una sola pantalla con todos los pagos de los negocios
 // (pendientes, pagados y vencidos), con la tasa BCV, el IVA y el monto en Bs.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import PanelNegocio, { PARAM_NEGOCIO } from '@/views/pages/Garages/PanelNegocio'
 import {
     collection,
     doc,
@@ -127,17 +128,23 @@ const filtroDesdeUrl = (v: string | null): 'todos' | EstatusPago => {
     return 'todos'
 }
 
-const Pagos = () => {
+// Rediseño del panel (fase 2): con `tallerUid`, Pagos se muestra dentro de la
+// ficha del negocio («Plan y pagos») con solo los pagos de ese negocio y sus
+// filtros propios, sin tocar la URL. Sin él, es la sección Pagos de siempre,
+// y al tocar un negocio se abre su panel lateral sin salir de aquí.
+const Pagos = ({ tallerUid }: { tallerUid?: string } = {}) => {
+    const embebido = Boolean(tallerUid)
+    const clave = (n: string) => (embebido ? `Pagos:negocio:${n}` : `Subscriptions/Pagos:${n}`)
     const [searchParams, setSearchParams] = useSearchParams()
     const [filas, setFilas] = useState<Fila[]>([])
     const [tasas, setTasas] = useState<TasaBcv[]>([])
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState('')
-    const [busqueda, setBusqueda] = useEstadoRecordado('Subscriptions/Pagos:busqueda', '')
-    const [desde, setDesde] = useEstadoRecordado('Subscriptions/Pagos:desde', '')
-    const [hasta, setHasta] = useEstadoRecordado('Subscriptions/Pagos:hasta', '')
-    const [pagina, setPagina] = useEstadoRecordado('Subscriptions/Pagos:pagina', 1)
-    const [porPagina, setPorPagina] = useEstadoRecordado('Subscriptions/Pagos:filas', 10)
+    const [busqueda, setBusqueda] = useEstadoRecordado(clave('busqueda'), '')
+    const [desde, setDesde] = useEstadoRecordado(clave('desde'), '')
+    const [hasta, setHasta] = useEstadoRecordado(clave('hasta'), '')
+    const [pagina, setPagina] = useEstadoRecordado(clave('pagina'), 1)
+    const [porPagina, setPorPagina] = useEstadoRecordado(clave('filas'), 10)
     // Vista tipo app (tarjetas) por defecto; la tabla de 20 columnas sigue disponible.
     const [vista, setVista] = useEstadoRecordado<Vista>('Subscriptions/Pagos:vista', 'tarjetas')
     const [detalle, setDetalle] = useState<Fila | null>(null)
@@ -151,8 +158,14 @@ const Pagos = () => {
     const [tasaFecha, setTasaFecha] = useState(diaVE())
     const [tasaValor, setTasaValor] = useState('')
 
-    const filtro = filtroDesdeUrl(searchParams.get('estado'))
+    const [filtroLocal, setFiltroLocal] = useState<'todos' | EstatusPago>('todos')
+    const filtro = embebido ? filtroLocal : filtroDesdeUrl(searchParams.get('estado'))
     const cambiarFiltro = (clave: 'todos' | EstatusPago) => {
+        if (embebido) {
+            setFiltroLocal(clave)
+            setPagina(1)
+            return
+        }
         const next = new URLSearchParams(searchParams)
         next.delete('tab')
         if (clave === 'Pendiente') next.delete('estado')
@@ -162,7 +175,12 @@ const Pagos = () => {
     }
 
     // ?q=texto (por ejemplo, desde el perfil de un taller) rellena el buscador.
-    const qUrl = searchParams.get('q')
+    const qUrl = embebido ? null : searchParams.get('q')
+    const abrirNegocio = (uid: string) => {
+        const next = new URLSearchParams(searchParams)
+        next.set(PARAM_NEGOCIO, uid)
+        setSearchParams(next)
+    }
     useEffect(() => {
         if (qUrl !== null) {
             setBusqueda(qUrl)
@@ -360,6 +378,7 @@ const Pagos = () => {
     const visibles = useMemo(() => {
         const q = busqueda.trim().toLowerCase()
         return filas.filter((f) => {
+            if (tallerUid && f.tallerUid !== tallerUid) return false
             if (filtro !== 'todos' && f.estatus !== filtro) return false
             if (q && !f.busqueda.includes(q)) return false
             if (desde || hasta) {
@@ -370,7 +389,7 @@ const Pagos = () => {
             }
             return true
         })
-    }, [filas, filtro, busqueda, desde, hasta])
+    }, [filas, filtro, busqueda, desde, hasta, tallerUid])
 
     const totalPendienteBs = useMemo(
         () =>
@@ -738,10 +757,17 @@ const Pagos = () => {
 
     return (
         <div>
-            <EncabezadoApp
-                titulo="Validación de pagos"
-                subtitulo="Todos los pagos de planes en un solo lugar. Los montos incluyen IVA (16%) y se convierten a bolívares con la tasa oficial del BCV del día del pago."
-            />
+            {embebido ? (
+                <h3 className="mb-3 text-base font-bold text-[#151D61]">Pagos de este negocio</h3>
+            ) : (
+                <>
+                    <PanelNegocio />
+                    <EncabezadoApp
+                        titulo="Validación de pagos"
+                        subtitulo="Todos los pagos de planes en un solo lugar. Los montos incluyen IVA (16%) y se convierten a bolívares con la tasa oficial del BCV del día del pago."
+                    />
+                </>
+            )}
             <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-end">
 
                 <div className="flex shrink-0 items-center gap-4 sv-card rounded-3xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
@@ -937,14 +963,15 @@ const Pagos = () => {
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                {f.tallerUid ? (
-                                                    <Link
-                                                        to={`/profilegarage/${f.tallerUid}`}
-                                                        className="truncate text-base font-semibold text-[#151D61] hover:underline"
-                                                        title={f.negocio}
+                                                {f.tallerUid && !embebido ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => abrirNegocio(f.tallerUid)}
+                                                        className="truncate text-left text-base font-semibold text-[#151D61] hover:underline"
+                                                        title={`Abrir la ficha de ${f.negocio}`}
                                                     >
                                                         {f.negocio}
-                                                    </Link>
+                                                    </button>
                                                 ) : (
                                                     <span className="truncate text-base font-semibold text-[#1F2344]">{f.negocio}</span>
                                                 )}
@@ -1111,14 +1138,15 @@ const Pagos = () => {
                                         )}
                                     </td>
                                     <td className={`${td} sticky left-10 z-10 max-w-[16rem] truncate bg-white font-medium shadow-[2px_0_0_0_#e5e7eb] group-hover:bg-gray-50`}>
-                                        {f.tallerUid ? (
-                                            <Link
-                                                to={`/profilegarage/${f.tallerUid}`}
-                                                className="text-[#151D61] hover:underline"
-                                                title={f.negocio}
+                                        {f.tallerUid && !embebido ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => abrirNegocio(f.tallerUid)}
+                                                className="text-left text-[#151D61] hover:underline"
+                                                title={`Abrir la ficha de ${f.negocio}`}
                                             >
                                                 {f.negocio}
-                                            </Link>
+                                            </button>
                                         ) : (
                                             f.negocio
                                         )}
