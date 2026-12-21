@@ -1,3 +1,4 @@
+import PanelNegocio from '@/views/pages/Garages/PanelNegocio'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { collection, getDocs, Timestamp } from 'firebase/firestore'
 import { db } from '@/configs/firebaseAssets.config'
@@ -244,6 +245,7 @@ const UbicationGarages = () => {
 
     return (
         <div className="space-y-4">
+            <PanelNegocio />
             <EncabezadoApp
                 className="!mb-0"
                 titulo="Mapa de negocios"

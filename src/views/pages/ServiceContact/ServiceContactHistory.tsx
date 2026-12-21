@@ -29,7 +29,10 @@ import toast from '@/components/ui/toast'
 import Notification from '@/components/ui/Notification'
 import { exportStyledExcel } from '@/utils/excelExport'
 import { HiOutlineX } from 'react-icons/hi'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import PanelNegocio from '@/views/pages/Garages/PanelNegocio'
+import EnlaceNegocio from '@/views/pages/Garages/EnlaceNegocio'
+
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
@@ -157,6 +160,7 @@ const Services = ({
     // saturaba y, si fallaba una, la tabla quedaba vacía).
     const ciudadesDeTalleres = async (uids: string[]) => {
         const ciudades = new Map<string, string>()
+        const nombres = new Map<string, string>()
         const grupos: string[][] = []
         for (let i = 0; i < uids.length; i += 30) grupos.push(uids.slice(i, i + 30))
         for (let i = 0; i < grupos.length; i += 5) {
@@ -171,6 +175,10 @@ const Services = ({
                         )
                         snap.forEach((d) => {
                             const data = d.data()
+                            // Fase 4: el nombre del negocio sale de su ficha si el
+                            // contacto no lo guardó (antes salía «Sin nombre»).
+                            const nombreFicha = String(data.nombre || data.nombre_taller || '').trim()
+                            if (nombreFicha) nombres.set(d.id, nombreFicha)
                             ciudades.set(
                                 d.id,
                                 data.ciudad ||
@@ -186,7 +194,7 @@ const Services = ({
                 }),
             )
         }
-        return ciudades
+        return { ciudades, nombres }
     }
 
     const [cargando, setCargando] = useState(true)
@@ -216,11 +224,20 @@ const Services = ({
                         .filter(Boolean),
                 ),
             ]
-            const ciudades = await ciudadesDeTalleres(uids)
+            const { ciudades, nombres } = await ciudadesDeTalleres(uids)
+            const ms = (v: unknown) =>
+                v instanceof Timestamp ? v.toMillis() : 0
 
             setDataServicesContact(
-                servicios.map((service) => ({
+                servicios
+                    // Fase 4: del más reciente al más antiguo.
+                    .sort((a, b) => ms(b.fecha_creacion) - ms(a.fecha_creacion))
+                    .map((service) => ({
                     ...service,
+                    taller:
+                        String(service.taller || '').trim() ||
+                        nombres.get(String(service.uid_taller || '').trim()) ||
+                        '',
                     ciudad_taller:
                         ciudades.get(String(service.uid_taller || '').trim()) ||
                         'Sin ciudad',
@@ -352,13 +369,9 @@ const Services = ({
                 const uid = String(row.original.uid_taller || '').trim()
                 if (!uid) return nombre
                 return (
-                    <Link
-                        to={`/profilegarage/${uid}`}
-                        className="font-medium text-[#151D61] hover:underline"
-                        title="Ver el perfil del negocio"
-                    >
+                    <EnlaceNegocio uid={uid} className="font-medium text-[#151D61] hover:underline">
                         {nombre}
-                    </Link>
+                    </EnlaceNegocio>
                 )
             },
         },
@@ -499,6 +512,7 @@ const Services = ({
     
     return (
         <>
+            <PanelNegocio />
             <div>
                 {cargando ? (
                     <p role="status" className="mb-3 text-sm font-medium text-[#151D61]">

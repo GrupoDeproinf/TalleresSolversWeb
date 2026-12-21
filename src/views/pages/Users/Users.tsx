@@ -331,6 +331,16 @@ function personMatchesCiudadFilter(p: Person, ciudad: string): boolean {
     return String(p.estado ?? '') === ciudad
 }
 
+// Rediseño del panel (fase 4): Usuarios se divide en dos pestañas.
+export type GrupoUsuarios = 'conductores' | 'personal'
+const TIPOS_PERSONAL = ['Certificador', 'Soporte']
+
+function personEnGrupo(p: Person, grupo?: GrupoUsuarios): boolean {
+    if (grupo === 'conductores') return p.typeUser === 'Cliente'
+    if (grupo === 'personal') return TIPOS_PERSONAL.includes(String(p.typeUser || ''))
+    return true
+}
+
 function personMatchesTipoFilter(p: Person, tipo: string): boolean {
     if (!tipo) return true
     return p.typeUser === tipo
@@ -541,7 +551,7 @@ async function deleteUserRecord(person: Person): Promise<void> {
     await deleteDoc(userDoc)
 }
 
-const Users = () => {
+const Users = ({ grupo }: { grupo?: GrupoUsuarios } = {}) => {
     const currentUserAuthority = useAppSelector(
         (state) => state.auth.user.authority,
     )
@@ -1315,11 +1325,12 @@ const Users = () => {
             creationRangeToYmd(creationDateRange)
         return dataUsers.filter(
             (p) =>
+                personEnGrupo(p, grupo) &&
                 personMatchesCiudadFilter(p, filterCiudad) &&
                 personMatchesTipoFilter(p, filterTypeUser) &&
                 personMatchesFechaRegistroYmd(p, fechaFromYmd, fechaToYmd),
         )
-    }, [dataUsers, filterCiudad, filterTypeUser, creationDateRange])
+    }, [dataUsers, filterCiudad, filterTypeUser, creationDateRange, grupo])
 
     const clearListFilters = () => {
         setSearchTerm('')
@@ -1391,9 +1402,20 @@ const Users = () => {
         }
     }
 
+    // Los conductores no registran cédula ni estado en la app: esas columnas
+    // salían vacías en todas las filas.
+    // Se recalcula en cada render, igual que `columns` (sin memo, sin columnas viejas).
+    const columnasVisibles =
+        grupo === 'conductores'
+            ? columns.filter((c) => {
+                  const k = c as { accessorKey?: string; id?: string }
+                  return k.accessorKey !== 'cedula' && k.id !== 'estado'
+              })
+            : columns
+
     const table = useReactTable({
         data: filteredUsers,
-        columns,
+        columns: columnasVisibles,
         state: {
             sorting,
             columnFilters: filtering,
@@ -1691,6 +1713,7 @@ const Users = () => {
                             ))}
                         </select>
                     </div>
+                    {grupo === 'conductores' ? null : (
                     <div className="w-[7.5rem] shrink-0 sm:w-32">
                         <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
                             Tipo
@@ -1701,11 +1724,12 @@ const Users = () => {
                             className="h-10 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm shadow-sm focus:border-[#151D61] focus:outline-none focus:ring-2 focus:ring-[#151D61]/20"
                         >
                             <option value="">Todos</option>
-                            <option value="Cliente">Cliente</option>
+                            {grupo === 'personal' ? null : <option value="Cliente">Cliente</option>}
                             <option value="Certificador">Certificador</option>
                             <option value="Soporte">Soporte</option>
                         </select>
                     </div>
+                    )}
                     <div className="w-[13.5rem] shrink-0 sm:w-[15rem]">
                         <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
                             Creación

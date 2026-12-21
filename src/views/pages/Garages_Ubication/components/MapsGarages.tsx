@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import EnlaceNegocio from '@/views/pages/Garages/EnlaceNegocio'
 import { GoogleMap, InfoWindow, Marker } from '@react-google-maps/api'
 import useGoogleMapsReady from '@/utils/hooks/useGoogleMapsReady'
 
@@ -82,12 +82,12 @@ const MapsGarages: React.FC<MapsGaragesProps> = ({ markers, center }) => {
                                 </p>
                             ) : null}
                             <p className="text-gray-500">{seleccionado.ciudad}</p>
-                            <Link
-                                to={`/profilegarage/${seleccionado.id}`}
+                            <EnlaceNegocio
+                                uid={seleccionado.id}
                                 className="inline-block pt-1 font-medium text-blue-700 hover:underline"
                             >
-                                Ver perfil
-                            </Link>
+                                Ver ficha
+                            </EnlaceNegocio>
                         </div>
                     </InfoWindow>
                 )}

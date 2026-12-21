@@ -35,7 +35,8 @@ import {
     esDeTallerActivo,
     tallerDeRegistro,
 } from '@/utils/talleresActivos'
-import { Link } from 'react-router-dom'
+import PanelNegocio from '@/views/pages/Garages/PanelNegocio'
+import EnlaceNegocio from '@/views/pages/Garages/EnlaceNegocio'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 /** Fecha de la reseña como la muestra la tabla ('Sin fecha' si no hay). */
@@ -220,13 +221,9 @@ const Puntuacion = () => {
                 const uid = row.original.uid_taller
                 if (!uid) return nombre
                 return (
-                    <Link
-                        to={`/profilegarage/${uid}`}
-                        className="font-medium text-blue-900 hover:underline"
-                        title="Ver perfil del negocio"
-                    >
+                    <EnlaceNegocio uid={uid} className="font-medium text-blue-900 hover:underline">
                         {nombre}
-                    </Link>
+                    </EnlaceNegocio>
                 )
             },
         },
@@ -396,6 +393,7 @@ const Puntuacion = () => {
     
     return (
         <>
+            <PanelNegocio />
             <div>
                 <EncabezadoApp titulo="Puntuación de negocios" subtitulo="Cómo califican los conductores a cada negocio" onActualizar={handleRefresh} />
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

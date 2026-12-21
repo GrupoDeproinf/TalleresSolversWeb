@@ -16,7 +16,9 @@ export type Pestana = {
     clave: string
     titulo: string
     authority: string[]
-    Componente: LazyExoticComponent<ComponentType>
+    // Pantallas con props opcionales (p. ej. Pagos con tallerUid) también sirven.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    Componente: LazyExoticComponent<ComponentType<any>>
     /** Contador de pendientes junto al título (solo para el administrador). */
     contador?: 'enEspera' | 'pagosPorValidar' | 'registrosIncompletos' | 'vencenHoy'
 }

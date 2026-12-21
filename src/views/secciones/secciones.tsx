@@ -20,8 +20,24 @@ const PESTANAS: Record<keyof typeof RUTA_SECCION, Pestana[]> = {
     pagos: [
         { clave: 'pagos', titulo: 'Pagos', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Subscriptions')) },
     ],
+    // Fase 4: conductores y personal por separado (antes, una sola lista).
     usuarios: [
-        { clave: 'usuarios', titulo: 'Usuarios', authority: [ADMIN, SUPPORT], Componente: lazy(() => import('@/views/pages/Users')) },
+        {
+            clave: 'conductores',
+            titulo: 'Conductores',
+            authority: [ADMIN, SUPPORT],
+            Componente: lazy(() =>
+                import('@/views/pages/Users/Users').then((m) => ({ default: () => <m.default grupo="conductores" /> })),
+            ),
+        },
+        {
+            clave: 'personal',
+            titulo: 'Personal',
+            authority: [ADMIN, SUPPORT],
+            Componente: lazy(() =>
+                import('@/views/pages/Users/Users').then((m) => ({ default: () => <m.default grupo="personal" /> })),
+            ),
+        },
     ],
     actividad: [
         { clave: 'solicitudes', titulo: 'Solicitudes', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/RequestList/RequestAndServices')) },
