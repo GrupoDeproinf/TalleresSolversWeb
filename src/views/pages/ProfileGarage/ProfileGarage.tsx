@@ -2206,7 +2206,7 @@ const ProfileGarage = () => {
                         <button
                             type="button"
                             onClick={() => navigate(`${APP_PREFIX_PATH}/garages`)}
-                            className="flex items-center rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-900 shadow-sm transition duration-200 hover:bg-blue-50"
+                            className="flex items-center rounded-full border border-[#E3E5EE] bg-white px-4 py-2 text-sm font-semibold text-[#151D61] shadow-sm transition duration-200 hover:border-[#151D61]/40"
                         >
                             <FaArrowLeft className="mr-2" />
                             <span>Volver</span>
@@ -2218,7 +2218,7 @@ const ProfileGarage = () => {
                                 type="button"
                                 disabled={!cola.anterior}
                                 onClick={() => irANegocio(cola.anterior)}
-                                className="flex items-center rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-900 shadow-sm transition duration-200 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex items-center rounded-full border border-[#E3E5EE] bg-white px-4 py-2 text-sm font-semibold text-[#151D61] shadow-sm transition duration-200 hover:border-[#151D61]/40 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <FaChevronLeft className="mr-2" />
                                 <span>Anterior</span>
@@ -2228,7 +2228,7 @@ const ProfileGarage = () => {
                                 data-tour="perfil-siguiente"
                                 disabled={!cola.siguiente}
                                 onClick={() => irANegocio(cola.siguiente)}
-                                className="flex items-center rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-900 shadow-sm transition duration-200 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex items-center rounded-full border border-[#E3E5EE] bg-white px-4 py-2 text-sm font-semibold text-[#151D61] shadow-sm transition duration-200 hover:border-[#151D61]/40 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <span>Siguiente</span>
                                 <FaChevronRight className="ml-2" />
@@ -2242,95 +2242,115 @@ const ProfileGarage = () => {
             )}
             {/* Aqui empieza el card del taller */}
             <div className="flex flex-col gap-5 pb-8 xl:flex-row">
-                <Card bordered className="rounded-2xl border-gray-200 shadow-sm xl:max-w-[380px]">
-                    {/* Botón Editar */}
-                    <div className="mt-2 flex justify-end gap-2">
-                        {canReviewWorkshop && data && !isDeletedStatus && !isApprovedStatus && (
+                <Card
+                    bordered
+                    bodyClass="p-0"
+                    className="overflow-hidden rounded-3xl border-[#E3E5EE] shadow-sm xl:w-[380px] xl:max-w-[380px] xl:shrink-0"
+                >
+                    {/* Cabecera con la línea de la app: azul marino y amarillo. */}
+                    <div className="bg-[#151D61] px-5 pb-5 pt-4 text-white">
+                        <div className="flex justify-end gap-2">
+                            {canReviewWorkshop && data && !isDeletedStatus && !isApprovedStatus && (
+                                <button
+                                    type="button"
+                                    data-tour="perfil-revisar"
+                                    className={
+                                        isPendingApprovalStatus
+                                            ? 'rounded-full bg-[#FCC800] px-4 py-2 text-sm font-bold text-[#151D61] hover:bg-[#E6BF00]'
+                                            : 'rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10'
+                                    }
+                                    onClick={openWorkshopReviewModal}
+                                >
+                                    Revisar taller
+                                </button>
+                            )}
                             <button
                                 type="button"
-                                data-tour="perfil-revisar"
-                                className={
-                                    isPendingApprovalStatus
-                                        ? 'rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700'
-                                        : 'rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50'
-                                }
-                                onClick={openWorkshopReviewModal}
+                                className="rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"
+                                onClick={onEdit}
                             >
-                                Revisar taller
+                                Editar
                             </button>
-                        )}
-                        <button
-                            className="rounded-lg bg-[#1d1e56] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E3a8a]"
-                            onClick={onEdit}
-                        >
-                            Editar
-                        </button>
-                    </div>
-                    <div className="mx-auto flex h-full min-w-[260px] flex-col xl:justify-between 2xl:min-w-[360px]">
-                        <div className="flex items-center gap-4 xl:flex-col">
+                        </div>
+                        <div className="mt-3 flex items-center gap-4">
                             <Avatar
-                                size={90}
+                                size={80}
                                 shape="circle"
                                 src={
                                     data?.image_perfil ||
                                     '/img/logo/logo-light-streamline.png'
                                 }
-                                className="p-2 bg-white shadow-lg"
+                                className="shrink-0 bg-white p-1.5 shadow-lg"
                             />
-                            <h4 className="text-lg font-bold text-gray-900">
-                                {data?.nombre || 'Nombre no disponible'}
-                            </h4>
-                        </div>
-
-                        <div className="mt-8 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-1">
-                            <CustomerInfoField
-                                title="Correo electrónico"
-                                value={data?.email || 'Correo no disponible'}
-                            />
-                            <CustomerInfoField
-                                title="Número de teléfono"
-                                value={data?.phone || 'Teléfono no disponible'}
-                            />
-                            <CustomerInfoField
-                                title="Rif"
-                                value={data?.rif || 'Rif no disponible'}
-                            />
-                            <CustomerInfoField
-                                title="Estado"
-                                value={data?.estado || 'Estado no disponible'}
-                            />
-                            <CustomerInfoField
-                                title="Estatus"
-                                value={data?.status || 'Estatus no disponible'}
-                            />
-                            <CustomerInfoField
-                                title="Dirección"
-                                value={
-                                    data?.Direccion || 'Dirección no disponible'
-                                }
-                            />
-
-                            {/* <CustomerInfoField
-                                title="Ubicación"
-                                value=
-                            /> */}
-
-                            {data?.ubicacion ? (
-                                <div className="space-y-2">
-                                    <span className="text-sm font-semibold text-gray-700">
-                                        Ubicación
-                                    </span>
-                                    <a
-                                        href={`https://www.google.com/maps?q=${data.ubicacion.lat},${data.ubicacion.lng}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-900 transition hover:bg-blue-100"
-                                    >
-                                        Abrir mapa
-                                    </a>
+                            <div className="min-w-0">
+                                <h4 className="sv-sin-raya break-words text-xl font-extrabold leading-tight text-[#FCC800]">
+                                    {data?.nombre || 'Nombre no disponible'}
+                                </h4>
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                    {data?.status ? (
+                                        <span
+                                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                                isApprovedStatus
+                                                    ? 'bg-[#E7F6EE] text-[#1E7F46]'
+                                                    : isDeletedStatus
+                                                      ? 'bg-gray-100 text-gray-600'
+                                                      : isPendingApprovalStatus
+                                                        ? 'bg-[#E8EAFB] text-[#000B7E]'
+                                                        : 'bg-[#FFF4E0] text-[#955800]'
+                                            }`}
+                                        >
+                                            {data.status}
+                                        </span>
+                                    ) : null}
+                                    {subscription?.nombre ? (
+                                        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
+                                            Plan {subscription.nombre}
+                                            {typeof diasRestantes === 'number'
+                                                ? diasRestantes > 0
+                                                    ? ` · ${diasRestantes} ${diasRestantes === 1 ? 'día' : 'días'}`
+                                                    : diasRestantes === 0
+                                                      ? ' · vence hoy'
+                                                      : ' · vencido'
+                                                : ''}
+                                        </span>
+                                    ) : null}
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Datos del negocio en filas, como en la app. */}
+                    <div className="px-5 py-4">
+                        <dl className="divide-y divide-[#E3E5EE]">
+                            {[
+                                ['Correo electrónico', data?.email || 'Correo no disponible'],
+                                ['Teléfono', data?.phone || 'Teléfono no disponible'],
+                                ['RIF', data?.rif || 'Rif no disponible'],
+                                ['Estado', data?.estado || 'Estado no disponible'],
+                                ['Estatus', data?.status || 'Estatus no disponible'],
+                                ['Dirección', data?.Direccion || 'Dirección no disponible'],
+                            ].map(([titulo, valor]) => (
+                                <div key={String(titulo)} className="py-2.5">
+                                    <dt className="text-xs font-medium text-[#5B6078]">{titulo}</dt>
+                                    <dd className="mt-0.5 break-words text-sm font-semibold text-[#1F2344]">
+                                        {String(valor)}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+
+                        <div className="mt-3 space-y-3">
+                            {data?.ubicacion ? (
+                                <a
+                                    href={`https://www.google.com/maps?q=${data.ubicacion.lat},${data.ubicacion.lng}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex w-full items-center justify-center rounded-full border border-[#151D61]/20 bg-[#F5F6FA] px-4 py-2.5 text-sm font-semibold text-[#151D61] transition hover:border-[#151D61]/40"
+                                >
+                                    Abrir mapa
+                                </a>
                             ) : (
-                                'Ubicación no disponible'
+                                <p className="text-sm text-[#5B6078]">Ubicación no disponible</p>
                             )}
 
                             {/* Redes Sociales */}

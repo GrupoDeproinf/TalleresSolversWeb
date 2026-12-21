@@ -273,8 +273,8 @@ export default function ProfileGarageTabs({
 
     return (
         <div className="flex-1 min-w-0">
-            <Tabs value={tabActual} onChange={cambiarTab}>
-                <TabList className="mb-4 flex w-full flex-wrap gap-2 sv-card rounded-3xl border border-gray-200 bg-white p-2 shadow-sm">
+            <Tabs value={tabActual} variant="pill" onChange={cambiarTab}>
+                <TabList className="mb-4 flex w-full flex-wrap gap-1 sv-card rounded-3xl border border-[#E3E5EE] bg-white p-1.5 shadow-sm">
                     <TabNav value="tab1">Planes</TabNav>
                     <TabNav value="tab2">Servicios</TabNav>
                     <TabNav value="tab3">Documentos</TabNav>
@@ -292,7 +292,7 @@ export default function ProfileGarageTabs({
                                             to={`${APP_PREFIX_PATH}/subscriptions?q=${encodeURIComponent(
                                                 busquedaPagos,
                                             )}`}
-                                            className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-medium text-blue-900 hover:bg-blue-50"
+                                            className="rounded-full border border-[#E3E5EE] bg-white px-4 py-1.5 font-semibold text-[#151D61] hover:border-[#151D61]/40"
                                         >
                                             Ver sus pagos
                                         </Link>
@@ -302,14 +302,14 @@ export default function ProfileGarageTabs({
                                             to={`${APP_PREFIX_PATH}/ServiceContact?taller=${encodeURIComponent(
                                                 tallerUid,
                                             )}`}
-                                            className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-medium text-blue-900 hover:bg-blue-50"
+                                            className="rounded-full border border-[#E3E5EE] bg-white px-4 py-1.5 font-semibold text-[#151D61] hover:border-[#151D61]/40"
                                         >
                                             Ver contactos
                                         </Link>
                                     ) : null}
                                 </div>
                             </div>
-                            <Card bordered className="mb-4 rounded-xl border-gray-200 shadow-sm">
+                            <Card bordered className="mb-4 rounded-3xl border-[#E3E5EE] shadow-sm">
                                 {!isSuscrito ? (
                                     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                                         <p className="text-sm text-gray-600">
@@ -319,7 +319,7 @@ export default function ProfileGarageTabs({
                                         {canManagePlans ? (
                                             <button
                                                 onClick={onOpenPlansDialog}
-                                                className="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 transition duration-200"
+                                                className="rounded-full bg-[#FCC800] px-5 py-2 font-bold text-[#151D61] transition duration-200 hover:bg-[#E6BF00]"
                                             >
                                                 Ver Planes
                                             </button>
@@ -432,7 +432,7 @@ export default function ProfileGarageTabs({
                                             <div className="flex justify-end gap-2 mt-2">
                                                 <button
                                                     onClick={onOpenPlansDialog}
-                                                    className="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 transition duration-200"
+                                                    className="rounded-full bg-[#FCC800] px-5 py-2 font-bold text-[#151D61] transition duration-200 hover:bg-[#E6BF00]"
                                                 >
                                                     Elegir Plan
                                                 </button>
@@ -453,7 +453,7 @@ export default function ProfileGarageTabs({
                                             <div className="flex justify-end mt-2">
                                                 <button
                                                     onClick={onOpenPlansDialog}
-                                                    className="bg-blue-900 rounded-md p-2 text-white hover:bg-blue-700"
+                                                    className="rounded-full bg-[#151D61] px-4 py-2 font-semibold text-white hover:opacity-90"
                                                 >
                                                     Renovar Pago
                                                 </button>
@@ -792,7 +792,7 @@ export default function ProfileGarageTabs({
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {data?.rifIdFiscal && (
                                 <div
-                                    className="cursor-pointer group relative overflow-hidden rounded-lg border-2 border-gray-200 hover:border-blue-500 transition-all duration-200 shadow-md hover:shadow-lg"
+                                    className="cursor-pointer group relative overflow-hidden rounded-2xl border border-[#E3E5EE] hover:border-[#151D61] transition-all duration-200 shadow-sm hover:shadow-md"
                                     onClick={() =>
                                         openDocumentModal(
                                             data.rifIdFiscal,
@@ -834,7 +834,7 @@ export default function ProfileGarageTabs({
                             )}
                             {data?.permisoOperacion && (
                                 <div
-                                    className="cursor-pointer group relative overflow-hidden rounded-lg border-2 border-gray-200 hover:border-blue-500 transition-all duration-200 shadow-md hover:shadow-lg"
+                                    className="cursor-pointer group relative overflow-hidden rounded-2xl border border-[#E3E5EE] hover:border-[#151D61] transition-all duration-200 shadow-sm hover:shadow-md"
                                     onClick={() =>
                                         openDocumentModal(
                                             data.permisoOperacion,
@@ -880,7 +880,7 @@ export default function ProfileGarageTabs({
                             )}
                             {data?.logotipoNegocio && (
                                 <div
-                                    className="cursor-pointer group relative overflow-hidden rounded-lg border-2 border-gray-200 hover:border-blue-500 transition-all duration-200 shadow-md hover:shadow-lg"
+                                    className="cursor-pointer group relative overflow-hidden rounded-2xl border border-[#E3E5EE] hover:border-[#151D61] transition-all duration-200 shadow-sm hover:shadow-md"
                                     onClick={() =>
                                         openDocumentModal(
                                             data.logotipoNegocio,
@@ -908,7 +908,7 @@ export default function ProfileGarageTabs({
                             )}
                             {data?.fotoFrenteTaller && (
                                 <div
-                                    className="cursor-pointer group relative overflow-hidden rounded-lg border-2 border-gray-200 hover:border-blue-500 transition-all duration-200 shadow-md hover:shadow-lg"
+                                    className="cursor-pointer group relative overflow-hidden rounded-2xl border border-[#E3E5EE] hover:border-[#151D61] transition-all duration-200 shadow-sm hover:shadow-md"
                                     onClick={() =>
                                         openDocumentModal(
                                             data.fotoFrenteTaller,
@@ -936,7 +936,7 @@ export default function ProfileGarageTabs({
                             )}
                             {data?.fotoInternaTaller && (
                                 <div
-                                    className="cursor-pointer group relative overflow-hidden rounded-lg border-2 border-gray-200 hover:border-blue-500 transition-all duration-200 shadow-md hover:shadow-lg"
+                                    className="cursor-pointer group relative overflow-hidden rounded-2xl border border-[#E3E5EE] hover:border-[#151D61] transition-all duration-200 shadow-sm hover:shadow-md"
                                     onClick={() =>
                                         openDocumentModal(
                                             data.fotoInternaTaller,
@@ -986,14 +986,14 @@ export default function ProfileGarageTabs({
                         <h6 className="mb-4">
                             Histórico de clientes atendidos
                         </h6>
-                        <Card bordered className="mb-4 overflow-hidden rounded-xl border-gray-200 shadow-sm">
+                        <Card bordered className="mb-4 overflow-hidden rounded-3xl border-[#E3E5EE] shadow-sm">
                             <div className="p-4 border-b border-gray-200 bg-gray-50/50">
                                 <div className="flex flex-col md:flex-row md:items-center gap-3">
                                     <div className="relative w-full md:max-w-xs">
                                         <input
                                             type="text"
                                             placeholder="Buscar por nombre, vehículo, contacto o servicio..."
-                                            className="w-full py-2.5 px-4 pl-10 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                                            className="w-full rounded-full border-0 bg-[#F5F6FA] py-2.5 pl-10 pr-4 text-sm text-[#1F2344] focus:outline-none focus:ring-2 focus:ring-[#151D61]/25"
                                             value={historicoSearch}
                                             onChange={(e) =>
                                                 setHistoricoSearch(
@@ -1047,7 +1047,7 @@ export default function ProfileGarageTabs({
                                     <div className="flex items-center gap-2 flex-nowrap">
                                         <input
                                             type="date"
-                                            className="py-2 px-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="rounded-full border border-[#E3E5EE] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#151D61]/25"
                                             value={historicoDesde}
                                             onChange={(e) =>
                                                 setHistoricoDesde(
@@ -1057,7 +1057,7 @@ export default function ProfileGarageTabs({
                                         />
                                         <input
                                             type="date"
-                                            className="py-2 px-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="rounded-full border border-[#E3E5EE] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#151D61]/25"
                                             value={historicoHasta}
                                             onChange={(e) =>
                                                 setHistoricoHasta(
@@ -1221,7 +1221,7 @@ export default function ProfileGarageTabs({
                         <h6 className="mb-4">Métodos de pago</h6>
                         <Card
                             bordered
-                            className="mb-4 overflow-hidden rounded-xl border-gray-200 shadow-sm"
+                            className="mb-4 overflow-hidden rounded-3xl border-[#E3E5EE] shadow-sm"
                         >
                             <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 md:grid-cols-3">
                                 {paymentMethods.map((method) => (
@@ -1253,7 +1253,7 @@ export default function ProfileGarageTabs({
                                 <div className="flex justify-end">
                                     <button
                                         onClick={onSavePaymentMethods}
-                                        className="rounded-lg bg-[#1d1e56] px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-900 focus:outline-none"
+                                        className="rounded-full bg-[#151D61] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[#151D61]/30"
                                     >
                                         Guardar
                                     </button>

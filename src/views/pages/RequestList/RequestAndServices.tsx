@@ -33,6 +33,7 @@ const RequestAndServices = () => {
         <div>
             <EncabezadoLista
                 titulo="Solicitudes"
+                subtitulo="Lo que piden los conductores y las propuestas de los talleres"
                 busqueda={busqueda}
                 placeholder="Solicitud, usuario, categoría, ciudad, urgencia…"
                 onBusqueda={setBusqueda}

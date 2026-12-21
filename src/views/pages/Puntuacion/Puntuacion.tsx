@@ -25,16 +25,28 @@ import {
 import { db } from '@/configs/firebaseAssets.config'
 import toast from '@/components/ui/toast'
 import Notification from '@/components/ui/Notification'
-import { HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi'
+import { HiOutlineSearch } from 'react-icons/hi'
 import { exportStyledExcel } from '@/utils/excelExport'
 import { FaRegStar, FaStar } from 'react-icons/fa'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import {
     cargarTalleresActivos,
     esDeTallerActivo,
     tallerDeRegistro,
 } from '@/utils/talleresActivos'
 import { Link } from 'react-router-dom'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
+
+/** Fecha de la reseña como la muestra la tabla ('Sin fecha' si no hay). */
+function fechaResena(fecha: unknown): string {
+    const f = fecha as { toDate?: () => Date } | Date | undefined
+    if (f && typeof (f as { toDate?: () => Date }).toDate === 'function') {
+        return (f as { toDate: () => Date }).toDate().toLocaleString()
+    }
+    if (f instanceof Date) return f.toLocaleString()
+    return 'Sin fecha'
+}
 
 type Calificacion = {
     nombre_taller?: string
@@ -224,18 +236,7 @@ const Puntuacion = () => {
         },
         {
             header: 'Fecha de Creación',
-            cell: ({ row }) => {
-                const fechaCreacion = row.original.fecha_creacion;
-                if (fechaCreacion) {
-                    if (fechaCreacion.toDate) {
-                        return fechaCreacion.toDate().toLocaleString();
-                    }
-                    if (fechaCreacion instanceof Date) {
-                        return fechaCreacion.toLocaleString();
-                    }
-                }
-                return 'Sin fecha';
-            },
+            cell: ({ row }) => fechaResena(row.original.fecha_creacion),
         },
         {
             header: 'Nombre del Usuario',
@@ -304,9 +305,12 @@ const Puntuacion = () => {
 
     const [currentPage, setCurrentPage] = useEstadoRecordado('Puntuacion/Puntuacion:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('Puntuacion/Puntuacion:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('Puntuacion/Puntuacion:vista', 'tarjetas')
 
     // Suponiendo que tienes un array de datos
     const data = table.getRowModel().rows // O la fuente de datos que estés utilizando
+    const filasPagina = data.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
     const totalRows = data.length
 
     const onPaginationChange = (page: number) => {
@@ -393,20 +397,9 @@ const Puntuacion = () => {
     return (
         <>
             <div>
+                <EncabezadoApp titulo="Puntuación de negocios" subtitulo="Cómo califican los conductores a cada negocio" onActualizar={handleRefresh} />
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-4xl font-bold text-[#151D61]">
-                            Puntuación de negocios
-                        </h1>
-                        <button
-                            type="button"
-                            title="Actualizar datos desde el servidor"
-                            aria-label="Actualizar datos desde el servidor"
-                            onClick={handleRefresh}
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
-                        >
-                            <HiOutlineRefresh className="h-5 w-5" />
-                        </button>
                     </div>
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
                         <div className="flex flex-wrap items-center gap-2">
@@ -467,6 +460,7 @@ const Puntuacion = () => {
                                 <HiOutlineSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                             </div>
                         </div>
+                        <SelectorVista vista={vista} onCambio={setVista} />
                         <button
                             type="button"
                             style={{ backgroundColor: '#10B981' }}
@@ -477,7 +471,64 @@ const Puntuacion = () => {
                         </button>
                     </div>
                 </div>
-                <div className="p-1 rounded-lg shadow">
+                <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                    {vista === 'tarjetas' ? (
+                        filasPagina.length ? (
+                            <ul className="flex flex-col gap-3">
+                                {filasPagina.map((row) => {
+                                    const celda = (id: string) => {
+                                        const c = row.getVisibleCells().find((x) => x.column.id === id)
+                                        return c ? flexRender(c.column.columnDef.cell, c.getContext()) : null
+                                    }
+                                    const r = row.original
+                                    const comentario = String(r.comentario ?? '').trim()
+                                    const fecha = fechaResena(r.fecha_creacion)
+                                    return (
+                                        <li
+                                            key={row.id}
+                                            className="flex flex-col gap-2 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-base font-semibold">
+                                                        {celda('nombre_taller')}
+                                                    </p>
+                                                    <p className="truncate text-sm text-[#5B6078]">
+                                                        {r.nombre_servicio || 'Sin servicio'}
+                                                    </p>
+                                                </div>
+                                                <div
+                                                    className="shrink-0 text-lg [&_svg]:pointer-events-none"
+                                                    role="img"
+                                                    aria-label={`${r.puntuacion || 0} de 5 estrellas`}
+                                                >
+                                                    <span aria-hidden="true">{celda('puntuacion')}</span>
+                                                </div>
+                                            </div>
+                                            {comentario ? (
+                                                <p className="break-words rounded-xl bg-[#F5F6FA] px-3 py-2 text-sm text-[#1F2344]">
+                                                    “{comentario}”
+                                                </p>
+                                            ) : null}
+                                            <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                                                <span>
+                                                    <strong className="text-[#1F2344]">{r.usuario?.nombre || 'Sin nombre'}</strong>
+                                                    {r.usuario?.email ? ` · ${r.usuario.email}` : ''}
+                                                </span>
+                                                <span>{fecha}</span>
+                                            </p>
+                                        </li>
+                                    )
+                                })}
+                            </ul>
+                        ) : (
+                            <div className="px-4 py-16 text-center">
+                                <p className="text-base font-semibold text-[#1F2344]">No hay calificaciones aquí</p>
+                                <p className="mt-1 text-sm text-[#5B6078]">Prueba con otros filtros o limpia la búsqueda.</p>
+                            </div>
+                        )
+                    ) : (
+                        <div className="overflow-x-auto">
                     <Table className="w-full rounded-lg">
                         <THead>
                             {table.getHeaderGroups().map((headerGroup) => (
@@ -515,12 +566,7 @@ const Puntuacion = () => {
                             ))}
                         </THead>
                         <TBody>
-                            {table
-                                .getRowModel()
-                                .rows.slice(
-                                    (currentPage - 1) * rowsPerPage,
-                                    currentPage * rowsPerPage,
-                                )
+                            {filasPagina
                                 .map((row) => {
                                     return (
                                         <Tr key={row.id}>
@@ -543,6 +589,8 @@ const Puntuacion = () => {
                                 })}
                         </TBody>
                     </Table>
+                        </div>
+                    )}
                     <Pagination
                         onChange={onPaginationChange}
                         currentPage={currentPage}

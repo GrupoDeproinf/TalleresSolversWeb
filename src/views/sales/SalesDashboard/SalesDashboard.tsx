@@ -536,7 +536,7 @@ const buildDashboardData = (
 }
 
 const DASHBOARD_FILTER_SELECT_CLASS =
-    'peer block w-full min-w-0 h-9 appearance-none rounded-lg border border-gray-200 bg-white pl-3 pr-10 text-xs font-medium text-gray-800 shadow-sm transition-[border-color,box-shadow,background-color] duration-150 hover:border-gray-300 hover:bg-gray-50/60 focus:border-[#151D61] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#151D61]/18'
+    'peer block w-full min-w-0 h-9 appearance-none rounded-full border border-[#E3E5EE] bg-white pl-3 pr-10 text-xs font-medium text-gray-800 shadow-sm transition-[border-color,box-shadow,background-color] duration-150 hover:border-gray-300 hover:bg-gray-50/60 focus:border-[#151D61] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#151D61]/18'
 
 type DashboardFilterSelectFieldProps = {
     label: string
@@ -1657,7 +1657,7 @@ const columns: ColumnDef<{
                         type="button"
                         title="Ver los negocios en espera de revisión"
                         onClick={() => irDesdeResumen(`${APP_PREFIX_PATH}/garages?estado=${encodeURIComponent('En espera por aprobación')}`)}
-                        className="w-full cursor-pointer rounded-lg border border-blue-100 bg-blue-50 px-3 py-2.5 flex items-center justify-between text-left transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                        className="w-full cursor-pointer rounded-2xl border border-blue-100 bg-[#E8EAFB] px-3 py-2.5 flex items-center justify-between text-left transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-blue-300"
                     >
                         <p className="text-base font-semibold text-blue-900">
                             Negocios nuevos en espera de revisión
@@ -1674,7 +1674,7 @@ const columns: ColumnDef<{
                         type="button"
                         title="Ver los pagos pendientes por validar"
                         onClick={() => irDesdeResumen(`${APP_PREFIX_PATH}/subscriptions?estado=pendiente`)}
-                        className="w-full cursor-pointer rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 flex items-center justify-between text-left transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                        className="w-full cursor-pointer rounded-2xl border border-amber-100 bg-[#FFF4E0] px-3 py-2.5 flex items-center justify-between text-left transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-amber-300"
                     >
                         <p className="text-base font-semibold text-amber-900">
                             Pagos pendientes por validar
@@ -1691,7 +1691,7 @@ const columns: ColumnDef<{
                         type="button"
                         title="Ver los negocios que vencen hoy"
                         onClick={() => irDesdeResumen(`${APP_PREFIX_PATH}/garages?estado=Vencidos`)}
-                        className="w-full cursor-pointer rounded-lg border border-rose-100 bg-rose-50 px-3 py-2.5 flex items-center justify-between text-left transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                        className="w-full cursor-pointer rounded-2xl border border-rose-100 bg-[#FDECEC] px-3 py-2.5 flex items-center justify-between text-left transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-rose-300"
                     >
                         <p className="text-base font-semibold text-rose-900">
                             Negocios con vencimiento hoy
@@ -1728,7 +1728,7 @@ const columns: ColumnDef<{
                     <div className="bg-[#151D61] px-4 py-3">
                         <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex items-start gap-3">
-                                <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+                                <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
                                     <DestacadoDetalleIcon className="h-5 w-5" />
                                 </span>
                                 <div className="min-w-0">
@@ -1765,10 +1765,10 @@ const columns: ColumnDef<{
                                 destacadoDetalleMeta.rows.map((row, index) => (
                                     <div
                                         key={`${row.id}-${index}`}
-                                        className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm ring-1 ring-black/[0.03]"
+                                        className="rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm"
                                     >
                                         <div className="flex items-start gap-2.5">
-                                            <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#151D61]/10 text-xs font-bold text-[#151D61]">
+                                            <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#151D61]/10 text-xs font-bold text-[#151D61]">
                                                 {index + 1}
                                             </span>
                                             <div className="min-w-0 flex-1 space-y-0.5">
@@ -1794,7 +1794,7 @@ const columns: ColumnDef<{
                                     </div>
                                 ))
                             ) : (
-                                <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center shadow-sm">
+                                <div className="rounded-3xl border border-dashed border-[#C5C8DA] bg-white px-4 py-10 text-center shadow-sm">
                                     <p className="text-sm font-medium text-gray-500">
                                         No hay registros para mostrar en este indicador.
                                     </p>
@@ -1824,7 +1824,7 @@ const columns: ColumnDef<{
                 {!isDashboardDataReady && (
                     <div
                         role="status"
-                        className="mb-3 flex items-center gap-3 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-sm font-semibold text-[#151D61] shadow-sm"
+                        className="mb-3 flex items-center gap-3 rounded-2xl border border-[#E3E5EE] bg-white px-4 py-3 text-sm font-semibold text-[#151D61] shadow-sm"
                     >
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#151D61] border-t-transparent" />
                         Cargando los datos del negocio… las cifras aparecerán
@@ -2020,7 +2020,7 @@ const columns: ColumnDef<{
                                         </p>
                                     </div>
                                     <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 bg-gradient-to-b from-gray-50/90 to-white">
-                                        <div className="rounded-lg border border-gray-200/80 bg-white px-3 py-2.5 shadow-sm ring-1 ring-black/[0.02]">
+                                        <div className="rounded-2xl border border-[#E3E5EE] bg-white px-3 py-2.5 shadow-sm">
                                             <DashboardFilterSelectField
                                                 label="Ciudad"
                                                 value={engagementCiudad}
@@ -2037,9 +2037,9 @@ const columns: ColumnDef<{
                                             </DashboardFilterSelectField>
                                         </div>
                                         <div className="grid gap-2.5">
-                                            <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm ring-1 ring-black/[0.03]">
+                                            <div className="rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm">
                                                 <div className="flex items-start gap-2.5">
-                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#151D61]/10 text-[#151D61]">
+                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#151D61]/10 text-[#151D61]">
                                                         <HiOutlineEye className="h-5 w-5" />
                                                     </span>
                                                     <div className="min-w-0 flex-1 space-y-1">
@@ -2071,7 +2071,7 @@ const columns: ColumnDef<{
                                                                         'vistaTaller',
                                                                     )
                                                                 }
-                                                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
                                                             >
                                                                 <HiOutlineEye className="h-7 w-7" />
                                                             </button>
@@ -2079,9 +2079,9 @@ const columns: ColumnDef<{
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm ring-1 ring-black/[0.03]">
+                                            <div className="rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm">
                                                 <div className="flex items-start gap-2.5">
-                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#151D61]/10 text-[#151D61]">
+                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#151D61]/10 text-[#151D61]">
                                                         <HiOutlineClipboardList className="h-5 w-5" />
                                                     </span>
                                                     <div className="min-w-0 flex-1 space-y-1">
@@ -2116,7 +2116,7 @@ const columns: ColumnDef<{
                                                                         'vistaServicio',
                                                                     )
                                                                 }
-                                                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
                                                             >
                                                                 <HiOutlineEye className="h-7 w-7" />
                                                             </button>
@@ -2124,9 +2124,9 @@ const columns: ColumnDef<{
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm ring-1 ring-black/[0.03]">
+                                            <div className="rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm">
                                                 <div className="flex items-start gap-2.5">
-                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#151D61]/10 text-[#151D61]">
+                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#151D61]/10 text-[#151D61]">
                                                         <HiOutlinePhone className="h-5 w-5" />
                                                     </span>
                                                     <div className="min-w-0 flex-1 space-y-1">
@@ -2161,7 +2161,7 @@ const columns: ColumnDef<{
                                                                         'contacto',
                                                                     )
                                                                 }
-                                                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
                                                             >
                                                                 <HiOutlineEye className="h-7 w-7" />
                                                             </button>
@@ -2169,9 +2169,9 @@ const columns: ColumnDef<{
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm ring-1 ring-black/[0.03]">
+                                            <div className="rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm">
                                                 <div className="flex items-start gap-2.5">
-                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                                                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                                                         <FaStar className="h-4 w-4" />
                                                     </span>
                                                     <div className="min-w-0 flex-1 space-y-1">
@@ -2244,7 +2244,7 @@ const columns: ColumnDef<{
                                                                             'calidad',
                                                                         )
                                                                     }
-                                                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#151D61] hover:bg-[#151D61]/10 disabled:cursor-not-allowed disabled:opacity-40"
                                                                 >
                                                                     <HiOutlineEye className="h-7 w-7" />
                                                                 </button>
@@ -2655,7 +2655,7 @@ const columns: ColumnDef<{
                                                         .map((taller, index) => (
                                                             <li
                                                                 key={taller.id}
-                                                                className="rounded-lg border border-gray-200 px-3 py-2 flex items-center justify-between gap-3"
+                                                                className="rounded-2xl border border-[#E3E5EE] px-3 py-2 flex items-center justify-between gap-3"
                                                             >
                                                                 <div className="flex items-center gap-3 flex-1">
                                                                     {taller.image_perfil ? (
@@ -2748,7 +2748,7 @@ const columns: ColumnDef<{
                                                         .map((usuario, index) => (
                                                             <li
                                                                 key={usuario.id}
-                                                                className="rounded-lg border border-gray-200 px-3 py-2 flex items-center justify-between gap-3"
+                                                                className="rounded-2xl border border-[#E3E5EE] px-3 py-2 flex items-center justify-between gap-3"
                                                             >
                                                                 <div className="flex items-center gap-3 flex-1 min-w-0">
                                                                     {usuario.image_perfil ? (

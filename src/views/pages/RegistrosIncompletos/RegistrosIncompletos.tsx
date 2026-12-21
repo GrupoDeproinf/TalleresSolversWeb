@@ -3,6 +3,9 @@ import { collection, onSnapshot } from 'firebase/firestore'
 import { FaWhatsapp } from 'react-icons/fa'
 import { db } from '@/configs/firebaseAssets.config'
 import { whatsappUrlDe } from '@/utils/whatsapp'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
+import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 
 // Req. 005: talleres que empezaron el registro en la app y no lo terminaron.
 // La app informa el avance al servidor (colección RegistrosIncompletos); aquí
@@ -60,6 +63,11 @@ const RegistrosIncompletos = () => {
     const [registros, setRegistros] = useState<Registro[]>([])
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState('')
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>(
+        'RegistrosIncompletos:vista',
+        'tarjetas',
+    )
 
     useEffect(() => {
         setCargando(true)
@@ -93,17 +101,10 @@ const RegistrosIncompletos = () => {
     return (
         <div>
             {/* La lista se actualiza sola (onSnapshot): no hace falta botón. */}
-            <div className="mb-2 flex items-center gap-3">
-                <h1 className="text-4xl font-bold text-[#151D61]">
-                    Registros incompletos
-                </h1>
-            </div>
-            <p className="mb-6 max-w-3xl text-sm text-gray-600">
-                Talleres que empezaron el registro en la app y no lo
-                terminaron. Escríbeles por WhatsApp con el detalle de lo que
-                les falta. Cada registro desaparece de esta lista cuando el
-                taller completa su registro, o a los 30 días.
-            </p>
+            <EncabezadoApp
+                titulo="Registros incompletos"
+                subtitulo="Talleres que empezaron el registro en la app y no lo terminaron. Escríbeles por WhatsApp con lo que les falta. Cada registro sale de la lista cuando el taller lo completa, o a los 30 días."
+            />
 
             {error ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -116,6 +117,90 @@ const RegistrosIncompletos = () => {
                     No hay registros incompletos en este momento.
                 </div>
             ) : (
+                <>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="text-sm text-[#5B6078]">
+                        {ordenados.length}{' '}
+                        {ordenados.length === 1 ? 'registro sin terminar' : 'registros sin terminar'}
+                    </p>
+                    <SelectorVista vista={vista} onCambio={setVista} />
+                </div>
+                {vista === 'tarjetas' ? (
+                    <ul className="flex flex-col gap-3">
+                        {ordenados.map((r) => {
+                            const numero = String(r.whatsapp || r.phone || '')
+                            const enlace = enlaceWhatsApp(r)
+                            const paso = Math.min(Math.max(Number(r.paso) || 1, 1), TOTAL_PASOS)
+                            const faltan = r.faltantes || []
+                            return (
+                                <li
+                                    key={r.id}
+                                    className="flex flex-col gap-3 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <p className="truncate text-base font-semibold text-[#1F2344]">
+                                                {r.nombre || 'Negocio sin nombre'}
+                                            </p>
+                                            <span className="text-xs text-[#5B6078]">
+                                                {haceCuanto(aFecha(r.actualizadoEn))}
+                                            </span>
+                                        </div>
+                                        <p className="mt-0.5 truncate text-sm text-[#5B6078]">
+                                            {[r.responsable, r.email].filter(Boolean).join(' · ') || '—'}
+                                        </p>
+                                        <div className="mt-2 flex items-center gap-2">
+                                            <div
+                                                className="h-2 w-32 overflow-hidden rounded-full bg-[#E3E5EE]"
+                                                role="progressbar"
+                                                aria-valuemin={1}
+                                                aria-valuemax={TOTAL_PASOS}
+                                                aria-valuenow={paso}
+                                                aria-valuetext={`Paso ${paso} de ${TOTAL_PASOS}`}
+                                                aria-label="Avance del registro"
+                                            >
+                                                <div
+                                                    className="h-full rounded-full bg-[#FCC800]"
+                                                    style={{ width: `${(paso / TOTAL_PASOS) * 100}%` }}
+                                                />
+                                            </div>
+                                            <span className="text-xs font-medium text-[#1F2344]">
+                                                Paso {paso} de {TOTAL_PASOS}
+                                            </span>
+                                        </div>
+                                        {faltan.length ? (
+                                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                                <span className="text-xs text-[#5B6078]">Le falta:</span>
+                                                {faltan.map((f, i) => (
+                                                    <span
+                                                        key={`${f}-${i}`}
+                                                        className="rounded-full bg-[#FFF4E0] px-2.5 py-0.5 text-xs font-medium text-[#955800]"
+                                                    >
+                                                        {f}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                    <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+                                        <span className="text-sm text-[#1F2344]">{numero || '—'}</span>
+                                        {enlace ? (
+                                            <a
+                                                href={enlace}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1.5 rounded-full bg-[#128C4B] px-4 py-2 text-sm font-semibold text-white hover:brightness-95"
+                                            >
+                                                <FaWhatsapp className="h-4 w-4" />
+                                                Escribir
+                                            </a>
+                                        ) : null}
+                                    </div>
+                                </li>
+                            )
+                        })}
+                    </ul>
+                ) : (
                 <div className="overflow-x-auto sv-card rounded-3xl border border-gray-200 bg-white shadow-sm">
                     <table className="min-w-full text-sm">
                         <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
@@ -182,6 +267,8 @@ const RegistrosIncompletos = () => {
                         </tbody>
                     </table>
                 </div>
+                )}
+                </>
             )}
         </div>
     )

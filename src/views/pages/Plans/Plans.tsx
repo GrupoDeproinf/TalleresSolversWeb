@@ -31,10 +31,12 @@ import Notification from '@/components/ui/Notification'
 import { Drawer, Switcher } from '@/components/ui'
 import * as Yup from 'yup'
 import { Formik, Field, Form, ErrorMessage, FormikHelpers } from 'formik'
-import { HiOutlinePencil, HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi'
+import { HiOutlinePencil, HiOutlineSearch } from 'react-icons/hi'
 import Tooltip from '@/components/ui/Tooltip'
 import { sortPlansByDisplayOrder } from '@/utils/sortPlansByDisplayOrder'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type Plans = {
     nombre?: string
@@ -365,6 +367,7 @@ const Plans = () => {
             },
         },
         {
+            id: 'acciones_col',
             header: ' ',
             cell: ({ row }) => {
                 const person = row.original
@@ -429,6 +432,8 @@ const Plans = () => {
 
     const [currentPage, setCurrentPage] = useEstadoRecordado('Plans/Plans:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('Plans/Plans:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('Plans/Plans:vista', 'tarjetas')
 
     const [showPassword, setShowPassword] = useState(false)
     // Suponiendo que tienes un array de datos
@@ -450,18 +455,9 @@ const Plans = () => {
 
     return (
         <>
+            <EncabezadoApp titulo="Planes" subtitulo="Planes que pueden contratar los talleres" onActualizar={handleRefresh} />
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
-                    <h1 className="text-4xl font-bold text-[#151D61]">Planes</h1>
-                    <button
-                        type="button"
-                        title="Actualizar datos desde el servidor"
-                        aria-label="Actualizar datos desde el servidor"
-                        onClick={handleRefresh}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
-                    >
-                        <HiOutlineRefresh className="h-5 w-5" />
-                    </button>
                 </div>
                 <div className="flex flex-wrap items-end justify-end gap-3">
                     <div className="w-full min-w-[12rem] max-w-sm shrink-0 sm:w-80">
@@ -479,6 +475,7 @@ const Plans = () => {
                             <HiOutlineSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                         </div>
                     </div>
+                    <SelectorVista vista={vista} onCambio={setVista} />
                     <Button
                         className="h-10 w-40 shrink-0 text-sm text-white hover:opacity-80"
                         style={{ backgroundColor: '#151D61' }}
@@ -488,7 +485,86 @@ const Plans = () => {
                     </Button>
                 </div>
             </div>
-            <div className="p-3 rounded-lg shadow">
+            <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                {vista === 'tarjetas' ? (
+                    data.length ? (
+                        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            {data.slice(startIndex, endIndex).map((row) => {
+                                const celda = (id: string) => {
+                                    const c = row.getVisibleCells().find((x) => x.column.id === id)
+                                    return c ? flexRender(c.column.columnDef.cell, c.getContext()) : null
+                                }
+                                const plan = row.original
+                                const monto = parseFloat(String(plan.monto)) || 0
+                                const activo = String(plan.status ?? '').trim() === 'Activo'
+                                // Desde el Req. 003 la descripción repite el nombre: solo se
+                                // muestra si dice algo distinto.
+                                const descripcionBruta = String(plan.descripcion ?? '').trim()
+                                const descripcion =
+                                    descripcionBruta.toLowerCase() !== String(plan.nombre ?? '').trim().toLowerCase()
+                                        ? descripcionBruta
+                                        : ''
+                                return (
+                                    <li
+                                        key={row.id}
+                                        className={`flex flex-col rounded-2xl border bg-white p-5 shadow-sm ${
+                                            activo ? 'border-[#E3E5EE]' : 'border-dashed border-[#C5C8DA] opacity-80'
+                                        }`}
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="truncate text-lg font-extrabold uppercase tracking-wide text-[#151D61]">
+                                                    {plan.nombre || 'Sin nombre'}
+                                                </p>
+                                                <div className="mt-1 text-sm">{celda('status')}</div>
+                                            </div>
+                                            <div className="shrink-0">{celda('acciones_col')}</div>
+                                        </div>
+                                        <div className="mt-4">
+                                            <div className="text-3xl font-extrabold text-[#1F2344]">
+                                                {celda('totalConIva')}
+                                            </div>
+                                            {monto > 0 ? (
+                                                <div className="mt-0.5 text-xs text-[#5B6078]">
+                                                    {celda('monto')} + IVA {celda('iva')}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                        {descripcion ? (
+                                            <p className="mt-3 line-clamp-3 text-sm text-[#5B6078]">{descripcion}</p>
+                                        ) : null}
+                                        <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-[#E3E5EE] pt-4 text-center">
+                                            <div>
+                                                <dt className="text-xs text-[#5B6078]">Vigencia</dt>
+                                                <dd className="text-base font-bold text-[#1F2344]">
+                                                    {plan.vigencia ? `${plan.vigencia} días` : '—'}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt className="text-xs text-[#5B6078]">Servicios</dt>
+                                                <dd className="text-base font-bold text-[#1F2344]">
+                                                    {plan.cantidad_servicios ?? '—'}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt className="text-xs text-[#5B6078]">Suscriptores</dt>
+                                                <dd className="text-base font-bold text-[#1F2344]">
+                                                    {celda('suscriptores')}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                    ) : (
+                        <div className="px-4 py-16 text-center">
+                            <p className="text-base font-semibold text-[#1F2344]">No hay planes aquí</p>
+                            <p className="mt-1 text-sm text-[#5B6078]">Prueba con otra búsqueda o crea un plan.</p>
+                        </div>
+                    )
+                ) : (
+                    <div className="overflow-x-auto">
                 <Table className="w-full rounded-lg">
                     <THead>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -543,6 +619,8 @@ const Plans = () => {
                         })}
                     </TBody>
                 </Table>
+                    </div>
+                )}
                 <Pagination
                     onChange={onPaginationChange}
                     currentPage={currentPage}

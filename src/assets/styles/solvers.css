@@ -9,7 +9,7 @@
     --sv-navy: #151d61;
     --sv-navy-2: #1d1e56;
     --sv-yellow: #fcc800;
-    --sv-bg: #f1f2f6;
+    --sv-bg: #f5f6fa; /* mismo fondo que la app móvil (src/ui/tokens.js) */
     --sv-shadow: 0 1px 2px rgba(21, 29, 97, 0.04),
         0 12px 32px -16px rgba(21, 29, 97, 0.16);
 }
@@ -149,6 +149,10 @@
     background: var(--sv-navy) !important;
     color: var(--sv-yellow) !important;
 }
+/* Pestañas en píldora redonda, como los filtros de la app. */
+.tab-nav-pill {
+    border-radius: 999px;
+}
 
 /* ── Diálogos y cajones ───────────────────────────────────────────────── */
 .dialog-content {
@@ -175,8 +179,10 @@
         border-radius: 20px;
     }
 }
-/* El dashboard ya trae sus propias tarjetas: sin hoja. */
-.sv-main .page-container:has(.sv-dash) {
+/* El dashboard y las pantallas con estilo de la app móvil (cabecera azul
+   marino + tarjetas propias, p. ej. Negocios) ya traen sus tarjetas: sin hoja. */
+.sv-main .page-container:has(.sv-dash),
+.sv-main .page-container:has(.sv-pantalla-app) {
     background: transparent;
     box-shadow: none;
     margin: 0;

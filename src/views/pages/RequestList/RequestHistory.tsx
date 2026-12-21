@@ -36,6 +36,7 @@ import DatePicker from '@/components/ui/DatePicker'
 import type { DatePickerRangeValue } from '@/components/ui/DatePicker/DatePickerRange'
 import Tooltip from '@/components/ui/Tooltip'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
 import { Link } from 'react-router-dom'
 
@@ -525,6 +526,8 @@ const RequestList = ({
     ])
     const [currentPage, setCurrentPage] = useEstadoRecordado('RequestList/RequestHistory:pagina', 1)
     const [rowsPerPage, setRowsPerPage] = useEstadoRecordado('RequestList/RequestHistory:filas', 10)
+    // Vista tipo app (tarjetas) por defecto; la tabla sigue disponible.
+    const [vista, setVista] = useEstadoRecordado<Vista>('RequestList/RequestHistory:vista', 'tarjetas')
     const [selectedSolicitud, setSelectedSolicitud] = useState<Solicitud | null>(null)
     const [modalIsOpen, setModalIsOpen] = useState(false)
     const [imagePopupOpen, setImagePopupOpen] = useState(false)
@@ -1162,6 +1165,7 @@ const RequestList = ({
             },
         },
         {
+            id: 'acciones_col',
             header: 'Acciones',
             cell: ({ row }) => (
                 <div className="flex gap-2">
@@ -1233,6 +1237,7 @@ const RequestList = ({
     // Calcular el índice de inicio y fin para la paginación
     const startIndex = (currentPage - 1) * rowsPerPage
     const endIndex = startIndex + rowsPerPage
+    const filasPagina = table.getRowModel().rows.slice(startIndex, endIndex)
 
     const urgenciaFilterOption =
         URGENCY_FILTER_OPTIONS.find((o) => o.value === urgenciaFilter) ??
@@ -1312,6 +1317,7 @@ const RequestList = ({
                     />
                 </div>
 
+                <SelectorVista vista={vista} onCambio={setVista} className="ml-auto" />
                 <button
                     type="button"
                     title="Limpiar filtros"
@@ -1325,7 +1331,63 @@ const RequestList = ({
                 </div>
             </div>
 
-            <div className="p-3 rounded-lg shadow">
+            <div className="rounded-3xl border border-[#E3E5EE] bg-white p-3 shadow-sm sm:p-4">
+                {vista === 'tarjetas' ? (
+                    filasPagina.length ? (
+                        <ul className="flex flex-col gap-3">
+                            {filasPagina.map((row) => {
+                                const celda = (id: string) => {
+                                    const c = row.getVisibleCells().find((x) => x.column.id === id)
+                                    return c ? flexRender(c.column.columnDef.cell, c.getContext()) : null
+                                }
+                                const sol = row.original
+                                const v = sol.vehiculo
+                                const vehiculo = v
+                                    ? [v.vehiculo_marca, v.vehiculo_modelo, v.vehiculo_placa].filter(Boolean).join(' · ')
+                                    : ''
+                                return (
+                                    <li
+                                        key={row.id}
+                                        className="flex flex-col gap-3 rounded-2xl border border-[#E3E5EE] bg-white p-3 shadow-sm transition hover:border-[#151D61]/30 hover:shadow-md sm:flex-row sm:items-start sm:gap-4 sm:p-4"
+                                    >
+                                        <div className="flex min-w-0 flex-1 gap-3">
+                                            <div className="shrink-0">{celda('foto_perfil_col')}</div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-2 text-sm">
+                                                    {celda('codigo_col')}
+                                                    {sol.urgencia ? getUrgenciaBadge(sol.urgencia) : null}
+                                                    <span className="text-[#5B6078]">{formatFecha(sol.fecha_solicitud)}</span>
+                                                </div>
+                                                <div className="mt-1">{celda('nombre_solicitud_col')}</div>
+                                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6078]">
+                                                    <span>{categoriaNombre(sol, categoriaNombrePorId)}</span>
+                                                    <span className="[&>div]:inline">{celda('ciudad_col')}</span>
+                                                    {sol.nombre_usuario ? (
+                                                        <span>
+                                                            <strong className="text-[#1F2344]">{sol.nombre_usuario}</strong>
+                                                            {sol.phone_usuario ? ` · ${sol.phone_usuario}` : ''}
+                                                        </span>
+                                                    ) : null}
+                                                    {vehiculo ? <span>{vehiculo}</span> : null}
+                                                </div>
+                                                <p className="mt-1 text-xs font-medium text-[#1F2344]">
+                                                    {propuestaAggSummary(propuestaAggBySolicitud.get(sol.id))}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="shrink-0 self-end sm:self-center">{celda('acciones_col')}</div>
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                    ) : (
+                        <div className="px-4 py-16 text-center">
+                            <p className="text-base font-semibold text-[#1F2344]">No hay solicitudes aquí</p>
+                            <p className="mt-1 text-sm text-[#5B6078]">Prueba con otros filtros o limpia la búsqueda.</p>
+                        </div>
+                    )
+                ) : (
+                    <div className="overflow-x-auto">
                 <Table className="w-full rounded-lg">
                     <THead>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -1383,6 +1445,8 @@ const RequestList = ({
                             })}
                     </TBody>
                 </Table>
+                    </div>
+                )}
 
                 {/* Paginación */}
                 <Pagination

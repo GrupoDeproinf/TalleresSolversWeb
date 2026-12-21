@@ -5,6 +5,7 @@ import MapsGarages, { MarkerData } from './components/MapsGarages'
 import Select from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import type { MultiValue } from 'react-select'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type SelectOption = { value: string; label: string }
 
@@ -243,15 +244,11 @@ const UbicationGarages = () => {
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#151D61]">
-                    Ubicación de negocios
-                </h1>
-                <p className="text-sm text-gray-600 sm:max-w-md sm:text-right">
-                    Filtra por ciudad, estado de aprobación, vigencia del plan y
-                    categorías de servicios publicados.
-                </p>
-            </div>
+            <EncabezadoApp
+                className="!mb-0"
+                titulo="Mapa de negocios"
+                subtitulo="Filtra por ciudad, estado de aprobación, vigencia del plan y categorías de servicios publicados."
+            />
 
             <div className="sv-card rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
                 {loading ? (

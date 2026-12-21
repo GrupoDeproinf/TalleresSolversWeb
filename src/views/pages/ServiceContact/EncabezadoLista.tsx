@@ -1,8 +1,10 @@
 import Button from '@/components/ui/Button'
-import { HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi'
+import { HiOutlineSearch } from 'react-icons/hi'
+import EncabezadoApp from '@/components/shared/EncabezadoApp'
 
 type EncabezadoListaProps = {
     titulo: string
+    subtitulo?: string
     busqueda: string
     placeholder: string
     onBusqueda: (valor: string) => void
@@ -13,23 +15,16 @@ type EncabezadoListaProps = {
 /** Cabecera de las listas de Solicitudes y Contactos a talleres: título, actualizar, buscar y exportar. */
 const EncabezadoLista = ({
     titulo,
+    subtitulo,
     busqueda,
     placeholder,
     onBusqueda,
     onActualizar,
     onExportar,
 }: EncabezadoListaProps) => (
+    <>
+    <EncabezadoApp titulo={titulo} subtitulo={subtitulo} onActualizar={onActualizar} />
     <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-4xl font-bold text-[#151D61]">{titulo}</h1>
-        <button
-            type="button"
-            title="Actualizar datos desde el servidor"
-            aria-label="Actualizar datos desde el servidor"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 bg-white text-[#151D61] shadow-sm transition hover:border-[#151D61]/35 hover:bg-[#151D61]/5 active:scale-[0.98]"
-            onClick={onActualizar}
-        >
-            <HiOutlineRefresh className="h-5 w-5" />
-        </button>
         <div className="ml-auto flex items-end gap-3">
             <div className="w-[20rem] max-w-full shrink">
                 <span className="mb-1 block text-xs font-medium text-gray-600">
@@ -55,6 +50,7 @@ const EncabezadoLista = ({
             </Button>
         </div>
     </div>
+    </>
 )
 
 export default EncabezadoLista
