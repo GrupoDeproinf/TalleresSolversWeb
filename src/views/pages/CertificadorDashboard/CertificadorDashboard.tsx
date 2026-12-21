@@ -14,6 +14,7 @@ type Usuario = {
     typeUser?: string
     status?: string
     certificador_nombre?: string
+    decision_por_uid?: string
     createdAt?: unknown
     updatedAt?: unknown
     fecha_decision?: unknown
@@ -127,7 +128,12 @@ const CertificadorDashboard = () => {
                         if (!decision) return null
 
                         const reviewer = normalizeText(taller.certificador_nombre)
-                        const isMyDecision = reviewer && userTokens.has(reviewer)
+                        // Fase 2 (U15): la ficha guarda quién decidió.
+                        // Si la ficha dice quién decidió, manda eso; el nombre del
+                        // certificador asignado solo vale para decisiones anteriores.
+                        const isMyDecision = taller.decision_por_uid
+                            ? !!uid && String(taller.decision_por_uid) === uid
+                            : reviewer && userTokens.has(reviewer)
                         if (!isMyDecision) return null
 
                         return {

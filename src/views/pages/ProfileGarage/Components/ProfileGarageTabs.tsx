@@ -21,7 +21,8 @@ import PaymentDrawer from './PaymentForm'
 import type { DocumentData } from 'firebase/firestore'
 import type { ReactNode } from 'react'
 import { useAppSelector } from '@/store'
-import { SUPPORT } from '@/constants/roles.constant'
+import { ADMIN, SUPPORT } from '@/constants/roles.constant'
+import Pagos from '@/views/pages/Subscriptions/Pagos'
 import { APP_PREFIX_PATH } from '@/constants/route.constant'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -197,6 +198,7 @@ export default function ProfileGarageTabs({
     const userAuthority = useAppSelector((state) => state.auth.user.authority)
     const isSupportRole = userAuthority?.includes(SUPPORT)
     const canManagePlans = !isSupportRole
+    const esAdmin = Boolean(userAuthority?.includes(ADMIN))
     const canManageServices = !isSupportRole
     const [historicoSearch, setHistoricoSearch] = useState('')
     const [historicoExpandedId, setHistoricoExpandedId] = useState<
@@ -275,7 +277,7 @@ export default function ProfileGarageTabs({
         <div className="flex-1 min-w-0">
             <Tabs value={tabActual} variant="pill" onChange={cambiarTab}>
                 <TabList className="mb-4 flex w-full flex-wrap gap-1 sv-card rounded-3xl border border-[#E3E5EE] bg-white p-1.5 shadow-sm">
-                    <TabNav value="tab1">Planes</TabNav>
+                    <TabNav value="tab1">Plan y pagos</TabNav>
                     <TabNav value="tab2">Servicios</TabNav>
                     <TabNav value="tab3">Documentos</TabNav>
                     <TabNav value="tab5">Histórico de clientes</TabNav>
@@ -287,7 +289,9 @@ export default function ProfileGarageTabs({
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h6 className="text-gray-900">Suscripción</h6>
                                 <div className="flex flex-wrap gap-2 text-sm">
-                                    {busquedaPagos ? (
+                                    {/* Fase 2: los pagos del negocio están más abajo, en
+                                        esta misma pestaña («Plan y pagos»). */}
+                                    {busquedaPagos && !esAdmin ? (
                                         <Link
                                             to={`${APP_PREFIX_PATH}/subscriptions?q=${encodeURIComponent(
                                                 busquedaPagos,
@@ -569,6 +573,13 @@ export default function ProfileGarageTabs({
                                 </div>
                             </div>
                         </div>
+                        {/* Fase 2 («Plan y pagos»): validar o rechazar los pagos de
+                            este negocio aquí mismo, sin ir a la sección Pagos. */}
+                        {esAdmin && tallerUid ? (
+                            <div className="mt-8 border-t border-[#E3E5EE] pt-6">
+                                <Pagos tallerUid={tallerUid} />
+                            </div>
+                        ) : null}
                     </TabContent>
                 </div>
                 <TabContent value="tab2">

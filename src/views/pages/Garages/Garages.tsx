@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Pagination from '@/components/ui/Pagination'
 import Table from '@/components/ui/Table'
 import { crearCuentaDeAcceso } from '@/utils/crearCuentaDeAcceso'
-import { useNavigate } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import PanelNegocio, { PARAM_NEGOCIO } from './PanelNegocio'
 import {
     flexRender,
     getCoreRowModel,
@@ -877,7 +878,7 @@ const Garages = () => {
         return c
     }, [garagesSinGrupo])
 
-    const navigate = useNavigate()
+    const [paramsUrl, setParamsUrl] = useSearchParams()
 
     useEffect(() => {
         if (isCertifier) {
@@ -1315,7 +1316,10 @@ const Garages = () => {
                 .filter((g) => g.status !== 'Eliminado')
                 .map((g) => g.uid as string),
         )
-        navigate(`/profilegarage/${person.uid}`, { state: { desdeCola: true } })
+        // Fase 2: la ficha se abre en el panel lateral, sin salir de la lista.
+        const next = new URLSearchParams(paramsUrl)
+        next.set(PARAM_NEGOCIO, person.uid as string)
+        setParamsUrl(next)
     }
 
     const columns: ColumnDef<Garage>[] = [
@@ -2092,6 +2096,7 @@ const Garages = () => {
 
     return (
         <>
+            <PanelNegocio />
             {/* Cabecera con la línea de la app móvil: azul marino y amarillo. */}
             <div className="sv-pantalla-app mb-4 overflow-hidden rounded-3xl bg-[#151D61] px-5 pb-5 pt-5 text-white shadow-sm sm:px-7">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
