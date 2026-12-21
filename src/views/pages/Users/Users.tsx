@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import React from 'react'
 import { crearCuentaDeAcceso } from '@/utils/crearCuentaDeAcceso'
 import Pagination from '@/components/ui/Pagination'
@@ -567,7 +568,17 @@ const Users = ({ grupo }: { grupo?: GrupoUsuarios } = {}) => {
     ])
     const [filtering, setFiltering] = useState<ColumnFiltersState>([])
     const [dialogIsOpen, setIsOpen] = useState(false)
-    const [searchTerm, setSearchTerm] = useState('')
+    // Fase 5: ?q= (desde la búsqueda rápida) rellena el buscador.
+    const [searchTerm, setSearchTerm] = useState(
+        () => new URLSearchParams(window.location.search).get('q') || '',
+    )
+    // Si ya estás en Usuarios y la búsqueda rápida elige otra persona, la
+    // pantalla sigue montada: se actualiza el buscador con el nuevo ?q=.
+    const qUrl = useLocation().search
+    useEffect(() => {
+        const q = new URLSearchParams(qUrl).get('q')
+        if (q !== null) setSearchTerm(q)
+    }, [qUrl])
     const [selectedPerson, setSelectedPerson] = useState<Person | null>(null)
     const [drawerIsOpen, setDrawerIsOpen] = useState(false)
     const [vehicleDialogOpen, setVehicleDialogOpen] = useState(false)
