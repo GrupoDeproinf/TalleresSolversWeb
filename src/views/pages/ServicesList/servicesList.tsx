@@ -48,9 +48,6 @@ import {
 } from 'firebase/firestore'
 import { db } from '@/configs/firebaseAssets.config'
 import { useAppSelector } from '@/store'
-import { backfillServiceRatings } from '@/utils/serviceRatings'
-import { clearViewCache } from '@/utils/viewDataCache'
-import { ADMIN } from '@/constants/roles.constant'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
@@ -193,11 +190,6 @@ const ServicesList = () => {
     const isTallerUser = (userAuthority || []).some(
         (role) => String(role).toLowerCase() === 'taller',
     )
-    // Solo el administrador puede recalcular las calificaciones de todos
-    // los servicios (proceso puntual de migración).
-    const isAdminUser = (userAuthority || []).some(
-        (role) => String(role).toLowerCase() === ADMIN.toLowerCase(),
-    )
 
     const [dataServices, setDataServices] = useState<Service[]>([])
     const [searchTerm, setSearchTerm] = useState('')
@@ -213,7 +205,6 @@ const ServicesList = () => {
     const [modalIsOpen, setModalIsOpen] = useState(false)
     const [reviewsModalIsOpen, setReviewsModalIsOpen] = useState(false)
     const [selectedServiceReviews, setSelectedServiceReviews] = useState<ServiceReview[]>([])
-    const [recalculando, setRecalculando] = useState(false)
 
     const fetchData = async (opts?: { preferCache?: boolean }) => {
         try {
@@ -430,38 +421,6 @@ const ServicesList = () => {
                 La tabla ha sido actualizada con éxito.
             </Notification>,
         )
-    }
-
-    /**
-     * Recalcula el promedio y el número de reseñas de todos los servicios y
-     * los guarda dentro de cada documento. Solo hace falta ejecutarlo una vez;
-     * después una Cloud Function los mantiene al día automáticamente.
-     */
-    const handleRecalcularCalificaciones = async () => {
-        if (recalculando) return
-        setRecalculando(true)
-        try {
-            const { updated, failed } = await backfillServiceRatings()
-            clearViewCache('servicesList')
-            clearViewCache('reviews')
-            await fetchData()
-            toast.push(
-                <Notification title="Calificaciones recalculadas">
-                    {`Se actualizaron ${updated} servicios${
-                        failed > 0 ? ` (${failed} con error)` : ''
-                    }.`}
-                </Notification>,
-            )
-        } catch (error) {
-            console.error('Error al recalcular calificaciones:', error)
-            toast.push(
-                <Notification title="No se pudo recalcular" type="danger">
-                    Ocurrió un error al recalcular las calificaciones.
-                </Notification>,
-            )
-        } finally {
-            setRecalculando(false)
-        }
     }
 
     const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -898,20 +857,7 @@ const ServicesList = () => {
     return (
         <>
             <EncabezadoApp titulo="Servicios publicados" subtitulo="Lo que ofrece cada negocio en la app" onActualizar={handleRefresh} />
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3">
-                    {isAdminUser ? (
-                        <Button
-                            size="sm"
-                            variant="default"
-                            loading={recalculando}
-                            title="Recalcula el promedio de reseñas de todos los servicios"
-                            onClick={handleRecalcularCalificaciones}
-                        >
-                            Recalcular calificaciones
-                        </Button>
-                    ) : null}
-                </div>
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end">
                 <div className="flex flex-wrap justify-end items-end gap-3">
                     <div className="flex min-w-[10.5rem] max-w-[13rem] shrink-0 flex-col gap-1">
                         <span className="text-xs font-medium text-gray-600">

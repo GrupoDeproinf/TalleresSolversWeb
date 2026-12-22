@@ -48,6 +48,7 @@ const PESTANAS: Record<keyof typeof RUTA_SECCION, Pestana[]> = {
         { clave: 'planes', titulo: 'Planes', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Plans')) },
         { clave: 'categorias', titulo: 'Categorías', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Category')) },
         { clave: 'servicios', titulo: 'Servicios publicados', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/ServicesList/servicesList')) },
+        { clave: 'mantenimiento', titulo: 'Mantenimiento', authority: [ADMIN], Componente: lazy(() => import('@/views/pages/Mantenimiento')) },
     ],
 }
 
