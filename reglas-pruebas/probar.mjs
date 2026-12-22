@@ -36,7 +36,8 @@ const como = (uid) => uid ? env.authenticatedContext(uid) : env.unauthenticatedC
 for (const [quien, uid] of [['admin', 'adm'], ['certificador', 'cert'], ['soporte', 'sop'], ['certificador antiguo (lista Personal)', 'certViejoAuth']]) {
   const c = como(uid), db = c.firestore()
   await caso(`${quien}: lista todos los usuarios`, getDocs(collection(db, 'Usuarios')), true)
-  await caso(`${quien}: aprueba un pago`, updateDoc(doc(db, 'Subscripciones/s1'), { status: 'Aprobado' }), true)
+  // Validar pagos: solo el administrador (versión 2; ver probar-permisos.mjs).
+  await caso(`${quien}: ${uid === 'adm' ? '' : 'NO '}aprueba un pago`, updateDoc(doc(db, 'Subscripciones/s1'), { status: uid === 'adm' ? 'Aprobado' : 'Rechazado' }), uid === 'adm')
   await caso(`${quien}: lee un documento sensible`, getBytes(ref(c.storage(), 'documents/rif.txt')), true)
   await caso(`${quien}: sube una imagen`, uploadString(ref(c.storage(), 'service_images/n.jpg'), 'x'), true)
 }
