@@ -34,15 +34,9 @@ import PanelNegocio from '@/views/pages/Garages/PanelNegocio'
 import EnlaceNegocio from '@/views/pages/Garages/EnlaceNegocio'
 
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import { useFechasActividad } from '@/utils/filtrosActividad'
 import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
-
-/** Fecha guardada en el navegador, o null si no es válida. */
-const fechaValida = (v: unknown): Date | null => {
-    if (!v) return null
-    const d = new Date(v as string)
-    return Number.isNaN(d.getTime()) ? null : d
-}
 
 type ServicesContact = {
     nombre_servicio?: string
@@ -129,22 +123,12 @@ const Services = ({
         'ServiceContact/ServiceContactHistory:servicio',
         '',
     )
-    // Se guarda como texto ISO para poder recordarlo entre pantallas.
-    const [rangoGuardado, setRangoGuardado] = useEstadoRecordado<
-        [string | null, string | null]
-    >('ServiceContact/ServiceContactHistory:fechas', [null, null])
-    const creationDateRange = useMemo<DatePickerRangeValue>(
-        () => [
-            fechaValida(rangoGuardado[0]),
-            fechaValida(rangoGuardado[1]),
-        ],
-        [rangoGuardado],
-    )
-    const setCreationDateRange = (v: DatePickerRangeValue) =>
-        setRangoGuardado([
-            v[0] ? new Date(v[0]).toISOString() : null,
-            v[1] ? new Date(v[1]).toISOString() : null,
-        ])
+    // Fechas compartidas con las demás pestañas de Actividad.
+    const {
+        rango: creationDateRange,
+        setRango: setCreationDateRange,
+        limpiar: limpiarFechas,
+    } = useFechasActividad()
 
     // ?taller=<uid> (desde el perfil de un taller): solo los contactos de ese taller.
     const [searchParams, setSearchParams] = useSearchParams()
@@ -347,7 +331,7 @@ const Services = ({
     const clearFilters = () => {
         setFilterCity('')
         setFilterCategory('')
-        setRangoGuardado([null, null])
+        limpiarFechas()
     }
 
     const hasActiveFilters =

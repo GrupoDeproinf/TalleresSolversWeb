@@ -3,7 +3,7 @@
 import { lazy } from 'react'
 import { ADMIN, CERTIFIER, SUPPORT } from '@/constants/roles.constant'
 import SeccionConPestanas, { type Pestana } from './SeccionConPestanas'
-import { RUTA_SECCION } from './rutas'
+import { RUTA_SECCION, PARAMS_COMPARTIDOS_ACTIVIDAD } from './rutas'
 
 export { RUTA_SECCION }
 
@@ -55,5 +55,7 @@ export const Inicio = () => <SeccionConPestanas pestanas={PESTANAS.inicio} />
 export const Negocios = () => <SeccionConPestanas pestanas={PESTANAS.negocios} />
 export const Pagos = () => <SeccionConPestanas pestanas={PESTANAS.pagos} />
 export const Usuarios = () => <SeccionConPestanas pestanas={PESTANAS.usuarios} />
-export const Actividad = () => <SeccionConPestanas pestanas={PESTANAS.actividad} />
+export const Actividad = () => (
+    <SeccionConPestanas pestanas={PESTANAS.actividad} conservar={PARAMS_COMPARTIDOS_ACTIVIDAD} />
+)
 export const Configuracion = () => <SeccionConPestanas pestanas={PESTANAS.configuracion} />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Pagination from '@/components/ui/Pagination'
 import Table from '@/components/ui/Table'
 import Button from '@/components/ui/Button'
@@ -38,6 +38,9 @@ import {
 import PanelNegocio from '@/views/pages/Garages/PanelNegocio'
 import EnlaceNegocio from '@/views/pages/Garages/EnlaceNegocio'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
+import DatePicker from '@/components/ui/DatePicker'
+import FiltroNegocio from '@/components/shared/FiltroNegocio'
+import { enRangoDeDias, useFechasActividad, useNegocioActividad } from '@/utils/filtrosActividad'
 
 /** Fecha de la reseña como la muestra la tabla ('Sin fecha' si no hay). */
 function fechaResena(fecha: unknown): string {
@@ -114,6 +117,10 @@ const Puntuacion = () => {
     const [dataPuntuacion, setDataPuntuacion] = useState<
     Calificacion[]
     >([])
+    // Fechas y negocio compartidos con las demás pestañas de Actividad.
+    const fechas = useFechasActividad()
+    const negocio = useNegocioActividad()
+    const [cargado, setCargado] = useState(false)
     const [startDate, setStartDate] = useState<string>('')
     const [endDate, setEndDate] = useState<string>('')
 
@@ -163,6 +170,7 @@ const Puntuacion = () => {
             );
     
             setDataPuntuacion(dataPuntuacion);
+            setCargado(true)
         } catch (error) {
             console.error('Error obteniendo los datos:', error);
         }
@@ -275,8 +283,17 @@ const Puntuacion = () => {
     
     const { Tr, Th, Td, THead, TBody, Sorter } = Table
 
+    const resenasFiltradas = useMemo(
+        () =>
+            dataPuntuacion.filter((r) => {
+                if (negocio.uid && String(r.uid_taller || '').trim() !== negocio.uid) return false
+                return enRangoDeDias(r.fecha_creacion?.toDate?.() ?? null, fechas.rango)
+            }),
+        [dataPuntuacion, negocio.uid, fechas.rango],
+    )
+
     const table = useReactTable({
-        data: dataPuntuacion,
+        data: resenasFiltradas,
         columns,
         state: {
             sorting,
@@ -310,6 +327,17 @@ const Puntuacion = () => {
     const filasPagina = data.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
     const totalRows = data.length
 
+    // Al cambiar las fechas o el negocio, volver a la página 1.
+    const primeraVez = useRef(true)
+    useEffect(() => {
+        if (primeraVez.current) {
+            primeraVez.current = false
+            return
+        }
+        setCurrentPage(1)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [negocio.uid, fechas.rango])
+
     const onPaginationChange = (page: number) => {
         setCurrentPage(page)
     }
@@ -320,6 +348,13 @@ const Puntuacion = () => {
     }
 
     // Calcular el índice de inicio y fin para la paginación
+    // Si un filtro (también el de fechas, que se cambia desde otra pestaña)
+    // deja menos filas, no quedarse en una página vacía.
+    useEffect(() => {
+        const ultima = Math.max(1, Math.ceil(totalRows / rowsPerPage))
+        if (cargado && currentPage > ultima) setCurrentPage(1)
+    }, [cargado, currentPage, rowsPerPage, setCurrentPage, totalRows])
+
     const startIndex = (currentPage - 1) * rowsPerPage
     const endIndex = startIndex + rowsPerPage
 
@@ -398,6 +433,9 @@ const Puntuacion = () => {
                 <EncabezadoApp titulo="Puntuación de negocios" subtitulo="Cómo califican los conductores a cada negocio" onActualizar={handleRefresh} />
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex items-center gap-3">
+                        {negocio.uid ? (
+                            <FiltroNegocio texto="Solo las reseñas de" nombre={negocio.nombre} onQuitar={negocio.quitar} />
+                        ) : null}
                     </div>
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
                         <div className="flex flex-wrap items-center gap-2">
@@ -442,6 +480,21 @@ const Puntuacion = () => {
                                     )}
                                 </button>
                             ))}
+                        </div>
+                        <div className="w-full shrink-0 sm:w-[15rem]">
+                            <span className="mb-1 block text-xs font-medium text-gray-600">
+                                Fecha
+                            </span>
+                            <DatePicker.DatePickerRange
+                                clearable
+                                className="w-full"
+                                inputFormat="DD/MM/YYYY"
+                                placeholder="Desde — hasta"
+                                separator=" — "
+                                size="sm"
+                                value={fechas.rango}
+                                onChange={fechas.setRango}
+                            />
                         </div>
                         <div className="w-full min-w-[12rem] max-w-sm shrink-0 sm:w-80">
                             <span className="mb-1 block text-xs font-medium text-gray-600">

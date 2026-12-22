@@ -2,6 +2,7 @@ import { diasHasta, fechaCorta } from '@/utils/fechas'
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { estaPorAprobar } from '@/utils/pagos'
 import { APP_PREFIX_PATH } from '@/constants/route.constant'
+import { RUTA_SECCION, PARAM_FILTRO_NEGOCIO } from '@/views/secciones/rutas'
 import Switcher from '@/components/ui/Switcher'
 import { ChangeEvent } from 'react'
 import {
@@ -2284,7 +2285,7 @@ const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: P
 
     return (
         <Container className="min-h-screen bg-slate-50/50 pb-8 pt-2">
-            {(canGoBack || cola) && (
+            {(canGoBack || cola || isAdminRole) && (
                 <div className="mb-4 ml-1 flex flex-wrap items-center gap-2">
                     {canGoBack && (
                         <button
@@ -2325,6 +2326,20 @@ const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: P
                                 {cola.posicion} de {cola.total}
                             </span>
                         </>
+                    )}
+                    {/* Solicitudes, contactos y reseñas de este negocio (filtro compartido de Actividad). */}
+                    {isAdminRole && path && (
+                        <button
+                            type="button"
+                            onClick={() =>
+                                navigate(
+                                    `${RUTA_SECCION.actividad}?vista=solicitudes&${PARAM_FILTRO_NEGOCIO}=${encodeURIComponent(path)}`,
+                                )
+                            }
+                            className="ml-auto flex items-center rounded-full border border-[#E3E5EE] bg-white px-4 py-2 text-sm font-semibold text-[#151D61] shadow-sm transition duration-200 hover:border-[#151D61]/40"
+                        >
+                            Ver su actividad
+                        </button>
                     )}
                 </div>
             )}
