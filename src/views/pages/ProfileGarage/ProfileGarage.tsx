@@ -104,6 +104,16 @@ import {
     getPrefixedDocumentPrefix,
 } from '@/utils/prefixedDocumentId'
 import { posicionEnCola } from '@/utils/colaNegocios'
+import {
+    DIAS_CORTESIA,
+    MOTIVO_CORTESIA_MAX,
+    darPlanCortesia,
+    errorCortesia,
+    finCortesia,
+    HayPagoPendienteError,
+    PlanCambiadoError,
+    type PlanParaCortesia,
+} from '@/utils/planCortesia'
 import { whatsappUrl } from '@/utils/whatsapp'
 
 type Service = {
@@ -456,6 +466,13 @@ const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: P
                         ...subscripcionActual,
                         comprobante_pago: comprobante,
                     }
+                }
+                // El motivo de una cortesía solo está en Subscripciones.
+                const docCortesia = sortedSubscriptionDocs.find(
+                    (d) => d.id === subscripcionActual.uid,
+                )?.data()?.cortesia
+                if (subscripcionActual.es_cortesia === true && docCortesia) {
+                    subscripcionActual = { ...subscripcionActual, cortesia: docCortesia }
                 }
             }
 
@@ -829,6 +846,72 @@ const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: P
         } catch (error) {
             console.error('Error extrayendo nombre del archivo:', error)
             return 'Documento existente'
+        }
+    }
+
+    // ── Plan de cortesía (solo administrador) ─────────────────────────────
+    const [cortesiaPlan, setCortesiaPlan] = useState<PlanParaCortesia | null>(null)
+    const [cortesiaDias, setCortesiaDias] = useState<number>(30)
+    const [cortesiaMotivo, setCortesiaMotivo] = useState('')
+    const [cortesiaGuardando, setCortesiaGuardando] = useState(false)
+    const [cortesiaError, setCortesiaError] = useState('')
+    // Plan que tenía el negocio al abrir el diálogo (para no pisar un cambio).
+    const [cortesiaPlanUidVisto, setCortesiaPlanUidVisto] = useState('')
+
+    const abrirCortesia = (plan: PlanParaCortesia) => {
+        setCortesiaPlan(plan)
+        setCortesiaPlanUidVisto(
+            String((data?.subscripcion_actual as { uid?: unknown } | undefined)?.uid || ''),
+        )
+        setCortesiaDias(30)
+        setCortesiaMotivo('')
+        setCortesiaError('')
+    }
+    const cerrarCortesia = () => {
+        if (cortesiaGuardando) return
+        setCortesiaPlan(null)
+    }
+    const confirmarCortesia = async () => {
+        if (!cortesiaPlan || cortesiaGuardando || !isAdminRole || !path) return
+        const error = errorCortesia(cortesiaPlan, cortesiaDias, cortesiaMotivo)
+        if (error) {
+            setCortesiaError(error)
+            return
+        }
+        setCortesiaGuardando(true)
+        setCortesiaError('')
+        try {
+            const { fin, serviciosOk } = await darPlanCortesia({
+                tallerUid: path,
+                plan: cortesiaPlan,
+                dias: cortesiaDias,
+                motivo: cortesiaMotivo,
+                planUidVisto: cortesiaPlanUidVisto,
+            })
+            toast.push(
+                <Notification title="Cortesía activada" type={serviciosOk ? 'success' : 'warning'}>
+                    {`${cortesiaPlan.nombre} sin cobro hasta el ${fechaCorta(fin)}.`}
+                    {serviciosOk
+                        ? ''
+                        : ' No pudimos revisar sus servicios: revisa que estén encendidos.'}
+                </Notification>,
+            )
+            setCortesiaPlan(null)
+            onDialogClosesub()
+            await getData()
+        } catch (e) {
+            console.error('Error al dar la cortesía:', e)
+            // Los errores propios traen un texto para el administrador; los de
+            // Firestore (con `code`) no, y se muestra uno genérico.
+            const propio =
+                e instanceof HayPagoPendienteError ||
+                e instanceof PlanCambiadoError ||
+                (e instanceof Error && !('code' in e) && e.message)
+            setCortesiaError(
+                propio ? (e as Error).message : 'No se pudo dar la cortesía. Inténtalo de nuevo.',
+            )
+        } finally {
+            setCortesiaGuardando(false)
         }
     }
 
@@ -2695,6 +2778,18 @@ const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: P
                                                     >
                                                         Suscribirse
                                                     </button>
+                                                    {isAdminRole &&
+                                                    !isFreePlanAmount(row.original?.monto) ? (
+                                                        <button
+                                                            className="ml-2 rounded border border-[#1d1e56] px-4 py-2 text-[#1d1e56]"
+                                                            title="Activar este plan sin cobro, con un motivo"
+                                                            onClick={() =>
+                                                                abrirCortesia(row.original)
+                                                            }
+                                                        >
+                                                            Regalar
+                                                        </button>
+                                                    ) : null}
                                                 </Td>
                                             ) : null}
                                         </Tr>
@@ -2702,6 +2797,69 @@ const ProfileGarage = ({ idNegocio, enPanel = false, onCerrar, onIrANegocio }: P
                             </TBody>
                         </Table>
                     </div>
+                </div>
+            </Dialog>
+            <Dialog
+                width={520}
+                isOpen={cortesiaPlan !== null}
+                onClose={cerrarCortesia}
+                onRequestClose={cerrarCortesia}
+            >
+                <h5 className="mb-1">Regalar {cortesiaPlan?.nombre}</h5>
+                <p className="mb-4 text-sm text-gray-600">
+                    El negocio tendrá este plan sin pagar. Empieza hoy y reemplaza su plan
+                    actual: se pierden los días que le queden. No cuenta como ingreso ni
+                    como pago.
+                </p>
+                <p className="mb-1 text-sm font-semibold text-gray-700">Duración</p>
+                <div className="mb-4 flex flex-wrap gap-2">
+                    {DIAS_CORTESIA.map((d) => (
+                        <button
+                            key={d}
+                            type="button"
+                            disabled={cortesiaGuardando}
+                            onClick={() => setCortesiaDias(d)}
+                            className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
+                                cortesiaDias === d
+                                    ? 'border-[#151D61] bg-[#151D61] text-white'
+                                    : 'border-[#E3E5EE] bg-white text-[#151D61]'
+                            }`}
+                        >
+                            {d} días
+                        </button>
+                    ))}
+                </div>
+                <p className="mb-4 text-xs text-gray-500">
+                    Vence el {fechaCorta(finCortesia(new Date(), cortesiaDias))}.
+                </p>
+                <label className="mb-1 block text-sm font-semibold text-gray-700" htmlFor="motivo-cortesia">
+                    Motivo
+                </label>
+                <textarea
+                    id="motivo-cortesia"
+                    rows={3}
+                    maxLength={MOTIVO_CORTESIA_MAX}
+                    disabled={cortesiaGuardando}
+                    value={cortesiaMotivo}
+                    onChange={(e) => setCortesiaMotivo(e.target.value)}
+                    placeholder="Por ejemplo: acuerdo de lanzamiento con el taller"
+                    className="w-full rounded-lg border border-gray-300 p-2 text-sm"
+                />
+                {cortesiaError ? (
+                    <p className="mt-2 text-sm text-red-600">{cortesiaError}</p>
+                ) : null}
+                <div className="mt-5 flex justify-end gap-2">
+                    <Button size="sm" disabled={cortesiaGuardando} onClick={cerrarCortesia}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="solid"
+                        loading={cortesiaGuardando}
+                        onClick={confirmarCortesia}
+                    >
+                        Activar cortesía
+                    </Button>
                 </div>
             </Dialog>
             <Dialog

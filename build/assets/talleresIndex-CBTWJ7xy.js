@@ -1,0 +1,1 @@
+import{t as e,p as l}from"./vendor-firebase-DtKmbcOj.js";import{W as s}from"./index-COD4TVGw.js";const d="TalleresIndex",t=e(l(s,"us-central1"),"backfillTalleresIndex");async function c(){const a=(await t({})).data;return{updated:a.updated??0,failed:a.failed??0}}export{d as T,c as b};

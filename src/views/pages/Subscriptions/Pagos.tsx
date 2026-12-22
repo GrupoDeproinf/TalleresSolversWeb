@@ -21,6 +21,7 @@ import {
 } from 'react-icons/hi'
 import { FaRegEye, FaTrash, FaCheck } from 'react-icons/fa'
 import { db } from '@/configs/firebaseAssets.config'
+import { esCortesia } from '@/utils/planCortesia'
 import Button from '@/components/ui/Button'
 import Pagination from '@/components/ui/Pagination'
 import toast from '@/components/ui/toast'
@@ -226,6 +227,8 @@ const Pagos = ({ tallerUid }: { tallerUid?: string } = {}) => {
                 const precio = aNumero(s.subtotal) ?? aNumero(s.monto) ?? 0
                 // El plan gratuito no es un pago: no entra en esta pantalla.
                 if (precio < 0.0001) return
+                // Tampoco un plan de cortesía (regalado, sin cobro).
+                if (esCortesia(s)) return
 
                 const c = (s.comprobante_pago || {}) as Record<string, unknown>
                 const u = usuarios.get(tallerUid) || {}

@@ -7,7 +7,7 @@
 export type TallerParaEmbudo = {
     uid: string
     status?: unknown
-    subscripcion_actual?: { nombre?: unknown; fecha_fin?: unknown } | null
+    subscripcion_actual?: { nombre?: unknown; fecha_fin?: unknown; es_cortesia?: unknown } | null
 }
 
 export type EtapaEmbudo = {
@@ -53,6 +53,8 @@ export const planVigente = (t: TallerParaEmbudo, hoy: Date) => {
 }
 
 export const planPagado = (t: TallerParaEmbudo) => {
+    // Un plan de cortesía (regalado, sin cobro) no es un plan de pago.
+    if (t.subscripcion_actual?.es_cortesia === true) return false
     const nombre = sinTildes(t.subscripcion_actual?.nombre)
     return nombre !== '' && nombre !== 'gratis'
 }
@@ -72,7 +74,7 @@ export const calcularEmbudo = (
         { clave: 'aprobados', nombre: 'Aprobados', detalle: 'Pasaron la revisión de documentos', cantidad: aprobados.length },
         { clave: 'publicaron', nombre: 'Publicaron un servicio', detalle: 'Tienen al menos un servicio activo', cantidad: publicaron.length },
         { clave: 'planVigente', nombre: 'Con plan vigente', detalle: 'Su plan (gratis o pagado) no ha vencido', cantidad: conPlan.length },
-        { clave: 'pagan', nombre: 'Con plan de pago vigente', detalle: 'Su plan vigente no es el gratis', cantidad: pagan.length },
+        { clave: 'pagan', nombre: 'Con plan de pago vigente', detalle: 'Su plan vigente no es el gratis ni de cortesía', cantidad: pagan.length },
     ]
 }
 
