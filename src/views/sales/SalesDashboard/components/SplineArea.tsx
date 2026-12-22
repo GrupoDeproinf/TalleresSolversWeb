@@ -2,6 +2,7 @@ import Chart from 'react-apexcharts';
 import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/configs/firebaseAssets.config';
+import { esCortesia } from '@/utils/planCortesia';
 import { COLORS } from '@/constants/chart.constant';
 import { Timestamp } from 'firebase/firestore';
 import DatePicker from '@/components/ui/DatePicker';
@@ -19,6 +20,7 @@ type SubscriptionData = {
     pagado?: boolean;
     status_pago?: string;
     estado_pago?: string;
+    es_cortesia?: boolean;
 };
 
 const SplineArea = () => {
@@ -121,6 +123,8 @@ const SplineArea = () => {
 
                 const totalsByDay: Record<string, number> = {};
                 const freeByDay: Record<string, number> = {};
+                // Planes regalados (sin cobro): ni gratis ni pagados.
+                const cortesiaByDay: Record<string, number> = {};
                 const paidByPlanDay: Record<string, Record<string, number>> = {};
 
                 daysInRange.forEach((day) => {
@@ -142,7 +146,9 @@ const SplineArea = () => {
                     const dayKey = getDateString(subDate);
                     totalsByDay[dayKey] = (totalsByDay[dayKey] || 0) + 1;
 
-                    if (!isPaidSubscription(sub)) {
+                    if (esCortesia(sub)) {
+                        cortesiaByDay[dayKey] = (cortesiaByDay[dayKey] || 0) + 1;
+                    } else if (!isPaidSubscription(sub)) {
                         freeByDay[dayKey] = (freeByDay[dayKey] || 0) + 1;
                     } else {
                         const plan = getSubscriptionPlan(sub);
@@ -157,6 +163,12 @@ const SplineArea = () => {
                     { name: 'Subscripciones totales', data: daysInRange.map((day) => totalsByDay[day] || 0) },
                     { name: 'Subscripciones gratis', data: daysInRange.map((day) => freeByDay[day] || 0) },
                 ];
+                if (Object.values(cortesiaByDay).some((n) => n > 0)) {
+                    baseSeries.push({
+                        name: 'Cortesías (sin cobro)',
+                        data: daysInRange.map((day) => cortesiaByDay[day] || 0),
+                    });
+                }
 
                 const planSeries = Object.entries(paidByPlanDay)
                     .sort((a, b) => {

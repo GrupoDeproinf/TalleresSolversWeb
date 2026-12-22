@@ -134,6 +134,9 @@ export type SubscriptionTab = {
         metodo?: string
         fechaPago?: unknown
     }
+    /** Plan regalado por un administrador, sin cobro (ver utils/planCortesia). */
+    es_cortesia?: boolean
+    cortesia?: { motivo?: string; otorgado_por_email?: string }
 }
 
 export type PaymentMethodOption = {
@@ -359,6 +362,19 @@ export default function ProfileGarageTabs({
                                                         {subscription?.status ||
                                                             'Pendiente'}
                                                     </Tag>
+                                                    {subscription?.es_cortesia ? (
+                                                        <span
+                                                            title={
+                                                                subscription.cortesia?.motivo
+                                                                    ? `Motivo: ${subscription.cortesia.motivo}`
+                                                                    : undefined
+                                                            }
+                                                        >
+                                                            <Tag className="rounded-md border-0 bg-indigo-100 text-indigo-600">
+                                                                Cortesía
+                                                            </Tag>
+                                                        </span>
+                                                    ) : null}
                                                 </div>
                                                 <div className="grid gap-2 text-xs text-gray-600 md:grid-cols-2 xl:grid-cols-4">
                                                     <p>
@@ -388,7 +404,9 @@ export default function ProfileGarageTabs({
                                                     <p>
                                                         Fecha de pago:{' '}
                                                         <span className="font-bold text-gray-800">
-                                                            {subscription
+                                                            {subscription?.es_cortesia
+                                                                ? 'Sin cobro (cortesía)'
+                                                                : subscription
                                                                 ?.comprobante_pago
                                                                 ?.fechaPago
                                                                 ? formatDate(
@@ -402,10 +420,16 @@ export default function ProfileGarageTabs({
                                                     <p>
                                                         Método de pago:{' '}
                                                         <span className="font-bold text-gray-800">
-                                                            {subscription
-                                                                ?.comprobante_pago
-                                                                ?.metodo ||
-                                                                'Sin pago registrado'}
+                                                            {subscription?.es_cortesia
+                                                                ? `Cortesía${
+                                                                      subscription.cortesia?.motivo
+                                                                          ? `: ${subscription.cortesia.motivo}`
+                                                                          : ''
+                                                                  }`
+                                                                : subscription
+                                                                      ?.comprobante_pago
+                                                                      ?.metodo ||
+                                                                  'Sin pago registrado'}
                                                         </span>
                                                     </p>
                                                     {subscription?.status ===

@@ -8,6 +8,7 @@ import {
     type QuerySnapshot,
 } from 'firebase/firestore'
 import { db } from '@/configs/firebaseAssets.config'
+import { esCortesia } from '@/utils/planCortesia'
 import { useNavigate } from 'react-router-dom'
 import SalesByCategories from './components/SalesByCategories'
 import SplineArea from './components/SplineArea'
@@ -471,11 +472,13 @@ const buildDashboardData = (
             return
         }
 
-        totalMonto += subscriptionMontoNumerico(data)
+        // Un plan de cortesía no es dinero cobrado ni un plan pagado.
+        const cortesia = esCortesia(data)
+        if (!cortesia) totalMonto += subscriptionMontoNumerico(data)
         const planName = getSubscriptionPlanName(data)
         subscripcionesPorPlan[planName] = (subscripcionesPorPlan[planName] || 0) + 1
         subscripcionesCount += 1
-        if (isSubscriptionPaid(data)) {
+        if (!cortesia && isSubscriptionPaid(data)) {
             subscripcionesPagasCount += 1
             subscripcionesPagasPorPlan[planName] =
                 (subscripcionesPagasPorPlan[planName] || 0) + 1
