@@ -1264,13 +1264,20 @@ const Users = ({ grupo }: { grupo?: GrupoUsuarios } = {}) => {
                         >
                             <FaCar />
                         </button>
-                        <button
-                            onClick={() => openDrawer(person)}
-                            className="text-blue-900"
-                            title="Editar"
-                        >
-                            <FaEdit />
-                        </button>
+                        {/* Las fichas del personal solo las edita el administrador (reglas de Firestore). */}
+                        {!(
+                            isSupportRole &&
+                            (person.typeUser === 'Certificador' ||
+                                person.typeUser === 'Soporte')
+                        ) ? (
+                            <button
+                                onClick={() => openDrawer(person)}
+                                className="text-blue-900"
+                                title="Editar"
+                            >
+                                <FaEdit />
+                            </button>
+                        ) : null}
                         {!isSupportRole ? (
                             <button
                                 onClick={() => openDialog(person)}
@@ -2613,10 +2620,15 @@ const Users = ({ grupo }: { grupo?: GrupoUsuarios } = {}) => {
                                     className="mt-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 >
                                     <option value="Cliente">Cliente</option>
-                                    <option value="Certificador">
-                                        Certificador
-                                    </option>
-                                    <option value="Soporte">Soporte</option>
+                                    {/* Crear personal es del administrador (reglas de Firestore). */}
+                                    {!isSupportRole ? (
+                                        <>
+                                            <option value="Certificador">
+                                                Certificador
+                                            </option>
+                                            <option value="Soporte">Soporte</option>
+                                        </>
+                                    ) : null}
                                 </Field>
                                 <ErrorMessage
                                     name="typeUser"

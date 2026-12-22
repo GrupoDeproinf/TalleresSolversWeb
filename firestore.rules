@@ -21,6 +21,20 @@ rules_version = '2';
 // Personal/{uid}. Personal/ cubre las cuentas antiguas cuyo documento no usa
 // el uid de Firebase Auth como id (lo llena scripts/registrar-personal.js).
 //
+// Desde la versión 2 (cortesías y pagos):
+//  - El personal sigue LEYENDO todo, pero ESCRIBIR depende del rol.
+//  - Solo el administrador: validar o borrar pagos, planes de pago sin cobro
+//    (cortesías), Planes, Categorías, tasas BCV, métodos de pago, índice de
+//    negocios y cualquier colección no listada aquí.
+//  - Certificador y Soporte conservan lo que hacen hoy en el panel: aprobar
+//    o rechazar talleres, crear negocios (con su plan gratis), editar fichas,
+//    servicios y usuarios, registrar un pago «por aprobar» y el plan gratis.
+//    No pueden crear personal ni cambiar el rol de nadie del personal.
+//  - Una cortesía queda a nombre de quien la da (cortesia.otorgado_por_uid
+//    = su uid) y luego no se puede cambiar.
+//  - Administrador = Admins/{uid} con typeUser vacío, «admin» o
+//    «administrador» (como decide el panel), o Personal/{uid} con rol Admin.
+//
 // Pruebas: reglas-pruebas/ (emulador de Firestore y Storage).
 // ============================================================================
 
@@ -35,9 +49,17 @@ service cloud.firestore {
       return datos.get('status', '') != 'Eliminado';
     }
 
-    function esAdmin() {
-      let ruta = /databases/$(database)/documents/Admins/$(request.auth.uid);
-      return exists(ruta) && activo(get(ruta).data);
+    function rutaAdmins() {
+      return /databases/$(database)/documents/Admins/$(request.auth.uid);
+    }
+
+    function rutaPersonal() {
+      return /databases/$(database)/documents/Personal/$(request.auth.uid);
+    }
+
+    // Documento en Admins (cualquier tipo): es personal.
+    function enAdmins() {
+      return exists(rutaAdmins()) && activo(get(rutaAdmins()).data);
     }
 
     function esCertificadorOSoporte() {
@@ -48,28 +70,215 @@ service cloud.firestore {
     }
 
     function enListaDePersonal() {
-      let ruta = /databases/$(database)/documents/Personal/$(request.auth.uid);
-      return exists(ruta) && get(ruta).data.get('activo', false) == true;
+      return exists(rutaPersonal()) && get(rutaPersonal()).data.get('activo', false) == true;
     }
 
     function esPersonal() {
-      return conSesion() && (esAdmin() || esCertificadorOSoporte() || enListaDePersonal());
+      return conSesion() && (enAdmins() || esCertificadorOSoporte() || enListaDePersonal());
     }
 
-    // Inicio de sesión del panel: leer el propio perfil para saber el rol.
-    match /Usuarios/{id} {
-      allow get: if conSesion() && request.auth.uid == id;
+    // Mismo criterio que el panel (useAuth): un documento de Admins sin tipo,
+    // o con tipo admin/administrador, es administrador.
+    function esAdmin() {
+      return conSesion() && (
+        (enAdmins()
+          && string(get(rutaAdmins()).data.get('typeUser', '')).lower() in ['', 'admin', 'administrador'])
+        || (enListaDePersonal() && get(rutaPersonal()).data.get('rol', '') == 'Admin')
+      );
     }
+
+    function esPersonalNoAdmin() {
+      return esPersonal() && !esAdmin();
+    }
+
+    // ── Ayudas ──────────────────────────────────────────────────────────────
+    function cambia(campo) {
+      return request.resource.data.get(campo, null) != resource.data.get(campo, null);
+    }
+
+    // Plan actual de una ficha; {} si no tiene.
+    function plan(d) {
+      return d.get('subscripcion_actual', null) == null ? {} : d.subscripcion_actual;
+    }
+
+    function esCortesia(p) {
+      return p.get('es_cortesia', false) == true;
+    }
+
+    // Monto del plan gratis (como isFreePlanAmount: 0, '0', '0.00', '').
+    function gratis(m) {
+      return (m is number && m < 0.01 && m > -0.01)
+        || (m is string && m.matches('^\\s*0*([.]0*)?\\s*$'));
+    }
+
+    // Mismo criterio que estaPorAprobar() del panel.
+    function porAprobar(estado) {
+      return estado is string && estado.lower().replace('\\s+', '') == 'poraprobar';
+    }
+
+    function tiposNoPersonal() {
+      return ['Cliente', 'Taller'];
+    }
+
+    // ── Plan gratis ─────────────────────────────────────────────────────────
+    // El plan gratis de verdad (el mismo id que usa el servidor). Así un
+    // plan de pago no se puede presentar como gratis poniéndole monto 0.
+    function planGratis() {
+      return get(/databases/$(database)/documents/Planes/IPbc9VN1kmvIwrZHzNpd).data;
+    }
+
+    // Fechas de un plan gratis puestas por Certificador/Soporte: vence como
+    // mucho en 31 días. Sin fechas solo si espera la aprobación del taller
+    // (pendiente_inicio); entonces arranca con fechaArranque().
+    function finRazonable(p) {
+      return (p.get('fecha_fin', null) == null && p.get('pendiente_inicio', false) == true)
+        || (p.get('fecha_fin', null) is timestamp
+          && p.fecha_fin <= request.time + duration.value(31, 'd'));
+    }
+
+    function fechaArranque(p) {
+      return p.get('fecha_inicio', null) is timestamp
+        && p.get('fecha_fin', null) is timestamp
+        && p.fecha_fin > p.fecha_inicio
+        && p.fecha_fin <= request.time + duration.value(31, 'd');
+    }
+
+    function esPlanGratis(p) {
+      return !esCortesia(p)
+        && !('cortesia' in p)
+        && p.get('nombre', '') == planGratis().get('nombre', '')
+        && gratis(p.get('monto', null))
+        && finRazonable(p);
+    }
+
+    // ── Usuarios ────────────────────────────────────────────────────────────
+    // Certificador/Soporte pueden, en el plan de una ficha:
+    //  · ponerle el plan gratis (si el actual no es una cortesía);
+    //  · en el mismo plan, cambiar solo el cupo de servicios o el comprobante;
+    //  · arrancar un plan que espera la aprobación del taller (fechas).
+    function cambiosDelPlan(antes, despues) {
+      return despues.diff(antes).affectedKeys();
+    }
+
+    function planPermitidoNoAdmin(antes, despues) {
+      return (!esCortesia(antes) && esPlanGratis(despues))
+        || (despues.get('uid', null) == antes.get('uid', null)
+          && (cambiosDelPlan(antes, despues).hasOnly(['cantidad_servicios', 'pago_reportado', 'comprobante_pago'])
+            || (antes.get('pendiente_inicio', false) == true
+              && despues.get('pendiente_inicio', true) == false
+              && cambiosDelPlan(antes, despues).hasOnly(['fecha_inicio', 'fecha_fin', 'pendiente_inicio'])
+              && fechaArranque(despues))));
+    }
+
+    function tiposPersonal() {
+      return ['Certificador', 'Soporte'];
+    }
+
+    // Una cortesía en la ficha debe tener su registro en Subscripciones,
+    // NUEVO (creado en la misma operación), para este taller y a nombre de
+    // quien la da: no se reutiliza una cortesía vieja.
+    function cortesiaRespaldada(id, p) {
+      let ruta = /databases/$(database)/documents/Subscripciones/$(string(p.get('uid', '-')));
+      return !exists(ruta)
+        && existsAfter(ruta)
+        && getAfter(ruta).data.get('es_cortesia', false) == true
+        && getAfter(ruta).data.get('taller_uid', '') == id
+        && getAfter(ruta).data.get('cortesia', {}).get('otorgado_por_uid', '') == request.auth.uid;
+    }
+
+    function cortesiaNuevaRespaldada(id, antes, despues) {
+      return !esCortesia(despues)
+        || (esCortesia(antes) && despues.get('uid', null) == antes.get('uid', null))
+        || cortesiaRespaldada(id, despues);
+    }
+
+    match /Usuarios/{id} {
+      // Inicio de sesión del panel: leer el propio perfil para saber el rol.
+      allow get: if conSesion() && request.auth.uid == id;
+      allow read: if esPersonal();
+      allow create: if (esAdmin()
+          && cortesiaNuevaRespaldada(id, {}, plan(request.resource.data)))
+        || (esPersonalNoAdmin()
+          && request.resource.data.get('typeUser', '') in tiposNoPersonal()
+          && (plan(request.resource.data).size() == 0 || esPlanGratis(plan(request.resource.data))));
+      // Las fichas del personal (rol, estado…) solo las cambia el administrador.
+      allow update: if (esAdmin()
+          && cortesiaNuevaRespaldada(id, plan(resource.data), plan(request.resource.data)))
+        || (esPersonalNoAdmin()
+          && !(resource.data.get('typeUser', '') in tiposPersonal())
+          && (!cambia('typeUser') || request.resource.data.get('typeUser', '') in tiposNoPersonal())
+          && (plan(request.resource.data) == plan(resource.data)
+            || planPermitidoNoAdmin(plan(resource.data), plan(request.resource.data))));
+      allow delete: if esAdmin();
+
+      // Subcolecciones (al menos un nivel: {sub=**} solo también cubriría el
+      // documento padre en rules_version 2).
+      match /{subcoleccion}/{sub=**} {
+        allow read: if esPersonal();
+        allow write: if esAdmin();
+      }
+    }
+
+    // ── Pagos y planes de cada negocio ──────────────────────────────────────
+    match /Subscripciones/{id} {
+      allow read: if esPersonal();
+      // Admin: todo; una cortesía nueva va a su nombre.
+      allow create: if esAdmin()
+        && (!esCortesia(request.resource.data)
+          || request.resource.data.get('cortesia', {}).get('otorgado_por_uid', '') == request.auth.uid);
+      // Certificador/Soporte: un pago «por aprobar» (lo valida el
+      // administrador) o el plan gratis.
+      allow create: if esPersonalNoAdmin()
+        && !esCortesia(request.resource.data)
+        && !('cortesia' in request.resource.data)
+        && (porAprobar(request.resource.data.get('status', ''))
+          || (request.resource.data.get('status', '') == 'Aprobado'
+            && esPlanGratis(request.resource.data)));
+      // Nadie cambia la marca ni los datos de una cortesía ya dada.
+      allow update: if esAdmin()
+        && !cambia('es_cortesia') && !cambia('cortesia');
+      // Certificador/Soporte: adjuntar el comprobante, o arrancar las fechas
+      // de un plan que esperaba la aprobación del taller. Nada más.
+      allow update: if esPersonalNoAdmin()
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comprobante_pago'])
+          || (resource.data.get('pendiente_inicio', false) == true
+            && request.resource.data.get('pendiente_inicio', true) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fecha_inicio', 'fecha_fin', 'pendiente_inicio'])
+            && fechaArranque(request.resource.data)));
+      // Una cortesía no se borra: queda como historial.
+      allow delete: if esAdmin() && !esCortesia(resource.data);
+    }
+
+    // ── Lo que el personal edita a diario ───────────────────────────────────
+    match /Servicios/{id} {
+      allow read: if esPersonal();
+      allow write: if esPersonal();
+      // Subcolecciones (al menos un nivel: {sub=**} solo también cubriría el
+      // documento padre en rules_version 2).
+      match /{subcoleccion}/{sub=**} {
+        allow read: if esPersonal();
+        allow write: if esAdmin();
+      }
+    }
+
+    // ── Solo lectura para el personal; escribe el administrador ────────────
     match /Admins/{id} {
       allow get: if conSesion() && request.auth.uid == id;
+      allow read: if esPersonal();
+      allow write: if false;
     }
     match /Personal/{id} {
       allow get: if conSesion() && request.auth.uid == id;
+      allow read: if esPersonal();
+      allow write: if false;
     }
 
-    // Todo lo demás: solo el personal de Solvers.
-    match /{document=**} {
-      allow read, write: if esPersonal();
+    // Todo lo demás (Planes, Categorias, TasasBCV, MetodosPago, TalleresIndex,
+    // Solicitudes, Propuestas…): el personal lee, el administrador escribe.
+    match /{coleccion}/{doc=**} {
+      allow read: if esPersonal();
+      allow write: if esAdmin()
+        && !(coleccion in ['Usuarios', 'Subscripciones', 'Servicios', 'Admins', 'Personal']);
     }
   }
 }
