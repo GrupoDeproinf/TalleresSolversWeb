@@ -72,10 +72,7 @@ import { useAppSelector } from '@/store'
 import { ADMIN, CERTIFIER, SUPPORT } from '@/constants/roles.constant'
 import { deleteAuthUsers } from '@/utils/deleteAuthUsers'
 import { clearViewCache, readViewCache, writeViewCache } from '@/utils/viewDataCache'
-import {
-    TALLERES_INDEX_COLLECTION,
-    backfillTalleresIndex,
-} from '@/utils/talleresIndex'
+import { TALLERES_INDEX_COLLECTION } from '@/utils/talleresIndex'
 import {
     findGaragesWithHistorico,
     type EntityHistoricoHit,
@@ -592,12 +589,10 @@ const Garages = () => {
     const authority = useAppSelector((state) => state.auth.user.authority)
     const isCertifier = authority.includes(CERTIFIER)
     const isSupportRole = authority.includes(SUPPORT)
-    // Solo el administrador puede reconstruir el índice de negocios
-    // (mantenimiento puntual).
+    // Solo el administrador renueva el plan gratuito desde la lista.
     const isAdminUser = (authority || []).some(
         (role) => String(role).toLowerCase() === ADMIN.toLowerCase(),
     )
-    const [reconstruyendoIndice, setReconstruyendoIndice] = useState(false)
 
     // ── Renovación rápida del plan gratuito (solo administrador) ──────────
     const [renovarDe, setRenovarDe] = useState<Garage | null>(null)
@@ -704,36 +699,6 @@ const Garages = () => {
             void prepararRenovar(g)
         } finally {
             setRenovando(false)
-        }
-    }
-
-    /**
-     * Reconstruye el índice ligero de negocios. Solo hace falta ejecutarlo
-     * una vez; después una Cloud Function lo mantiene al día.
-     */
-    const handleReconstruirIndice = async () => {
-        if (reconstruyendoIndice) return
-        setReconstruyendoIndice(true)
-        try {
-            const { updated, failed } = await backfillTalleresIndex()
-            clearViewCache('garages')
-            await getData()
-            toast.push(
-                <Notification title="Índice reconstruido">
-                    {`Se indexaron ${updated} negocios${
-                        failed > 0 ? ` (${failed} con error)` : ''
-                    }.`}
-                </Notification>,
-            )
-        } catch (error) {
-            console.error('Error al reconstruir el índice:', error)
-            toast.push(
-                <Notification title="No se pudo reconstruir" type="danger">
-                    Ocurrió un error al reconstruir el índice de negocios.
-                </Notification>,
-            )
-        } finally {
-            setReconstruyendoIndice(false)
         }
     }
 
@@ -2120,17 +2085,6 @@ const Garages = () => {
                         >
                             <HiOutlineRefresh className="h-5 w-5" />
                         </button>
-                        {isAdminUser ? (
-                            <button
-                                type="button"
-                                disabled={reconstruyendoIndice}
-                                title="Reconstruye el índice ligero de negocios"
-                                onClick={handleReconstruirIndice}
-                                className="h-10 rounded-full border border-white/25 px-4 text-sm font-medium text-white transition hover:bg-white/10 disabled:opacity-50"
-                            >
-                                {reconstruyendoIndice ? 'Reconstruyendo…' : 'Reconstruir índice'}
-                            </button>
-                        ) : null}
                         <button
                             type="button"
                             className="h-10 rounded-full border border-white/25 px-4 text-sm font-medium text-white transition hover:bg-white/10"
