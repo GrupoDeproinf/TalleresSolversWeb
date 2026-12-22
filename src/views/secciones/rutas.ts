@@ -10,3 +10,7 @@ export const RUTA_SECCION = {
     actividad: `${APP_PREFIX_PATH}/actividad`,
     configuracion: `${APP_PREFIX_PATH}/configuracion`,
 } as const
+
+/** Negocio elegido en Actividad (?taller=<uid>); sigue al cambiar de pestaña. */
+export const PARAM_FILTRO_NEGOCIO = 'taller'
+export const PARAMS_COMPARTIDOS_ACTIVIDAD = [PARAM_FILTRO_NEGOCIO]

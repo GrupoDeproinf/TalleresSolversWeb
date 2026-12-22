@@ -33,7 +33,14 @@ export const pestanaActiva = (visibles: Pestana[], deUrl: string | null) =>
 
 const { TabNav, TabList } = Tabs
 
-const SeccionConPestanas = ({ pestanas }: { pestanas: Pestana[] }) => {
+const SeccionConPestanas = ({
+    pestanas,
+    conservar = [],
+}: {
+    pestanas: Pestana[]
+    /** Parámetros de la URL que siguen al cambiar de pestaña (p. ej. el negocio en Actividad). */
+    conservar?: string[]
+}) => {
     const roles = useAppSelector((s) => s.auth.user.authority) || []
     const [params, setParams] = useSearchParams()
     const visibles = pestanasVisibles(pestanas, roles)
@@ -43,11 +50,16 @@ const SeccionConPestanas = ({ pestanas }: { pestanas: Pestana[] }) => {
 
     if (!activa) return null
 
-    // Al cambiar de pestaña se dejan los filtros de la anterior: cada pantalla
-    // recuerda los suyos por su cuenta.
+    // Al cambiar de pestaña se dejan los filtros de la anterior (cada pantalla
+    // recuerda los suyos), salvo los compartidos de la sección.
     const cambiar = (clave: string) => {
         if (clave === activa.clave) return
-        setParams(new URLSearchParams({ [PARAM_VISTA]: clave }))
+        const next = new URLSearchParams({ [PARAM_VISTA]: clave })
+        for (const p of conservar) {
+            const v = params.get(p)
+            if (v) next.set(p, v)
+        }
+        setParams(next)
     }
 
     const { Componente } = activa

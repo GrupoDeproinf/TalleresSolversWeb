@@ -36,16 +36,11 @@ import DatePicker from '@/components/ui/DatePicker'
 import type { DatePickerRangeValue } from '@/components/ui/DatePicker/DatePickerRange'
 import Tooltip from '@/components/ui/Tooltip'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import { useFechasActividad, useNegocioActividad } from '@/utils/filtrosActividad'
+import FiltroNegocio from '@/components/shared/FiltroNegocio'
 import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import { cargarTalleresActivos, esDeTallerActivo } from '@/utils/talleresActivos'
 import { Link } from 'react-router-dom'
-
-/** Fecha guardada en el navegador, o null si no es válida. */
-const fechaValida = (v: unknown): Date | null => {
-    if (!v) return null
-    const d = new Date(v as string)
-    return Number.isNaN(d.getTime()) ? null : d
-}
 
 type Vehiculo = {
     KM?: number
@@ -493,6 +488,12 @@ const RequestList = ({
     const [propuestaAggBySolicitud, setPropuestaAggBySolicitud] = useState<
         Map<string, PropuestaAgg>
     >(() => new Map())
+    // Negocios de cada solicitud: al que iba dirigida y los que mandaron propuesta.
+    const [negociosPorSolicitud, setNegociosPorSolicitud] = useState<
+        Map<string, Set<string>>
+    >(() => new Map())
+    // ?taller=<uid> (compartido con las demás pestañas de Actividad).
+    const negocio = useNegocioActividad()
     const [urgenciaFilter, setUrgenciaFilter] = useEstadoRecordado<string>(
         'RequestList/RequestHistory:urgencia',
         'todos',
@@ -505,22 +506,12 @@ const RequestList = ({
         'RequestList/RequestHistory:categoria',
         '',
     )
-    // Se guarda como texto ISO para poder recordarlo entre pantallas.
-    const [rangoGuardado, setRangoGuardado] = useEstadoRecordado<
-        [string | null, string | null]
-    >('RequestList/RequestHistory:fechas', [null, null])
-    const creationDateRange = useMemo<DatePickerRangeValue>(
-        () => [
-            fechaValida(rangoGuardado[0]),
-            fechaValida(rangoGuardado[1]),
-        ],
-        [rangoGuardado],
-    )
-    const setCreationDateRange = (v: DatePickerRangeValue) =>
-        setRangoGuardado([
-            v[0] ? new Date(v[0]).toISOString() : null,
-            v[1] ? new Date(v[1]).toISOString() : null,
-        ])
+    // Fechas compartidas con las demás pestañas de Actividad.
+    const {
+        rango: creationDateRange,
+        setRango: setCreationDateRange,
+        limpiar: limpiarFechas,
+    } = useFechasActividad()
     const [sorting, setSorting] = useState<ColumnSort[]>([
         { id: 'fecha_solicitud', desc: true },
     ])
@@ -537,6 +528,7 @@ const RequestList = ({
     const [activeTab, setActiveTab] = useState<'detalle' | 'propuestas'>('detalle')
     const [propuestas, setPropuestas] = useState<Propuesta[]>([])
     const [loadingPropuestas, setLoadingPropuestas] = useState(false)
+    const [cargado, setCargado] = useState(false)
     /** Todas las propuestas ya cargadas con la lista; null mientras no han llegado. */
     const [todasPropuestas, setTodasPropuestas] = useState<Propuesta[] | null>(null)
     const [datosTecnicos, setDatosTecnicos] = useState<Record<string, boolean>>({})
@@ -648,6 +640,20 @@ const RequestList = ({
             setCategoriaNombrePorId(catMap)
             setDataSolicitudes(solicitudes)
             setPropuestaAggBySolicitud(buildPropuestaAggMap(propuestas))
+            const negocios = new Map<string, Set<string>>()
+            const anotar = (sid: string, tid: string) => {
+                if (!sid || !tid) return
+                if (!negocios.has(sid)) negocios.set(sid, new Set())
+                negocios.get(sid)!.add(tid)
+            }
+            for (const p of propuestas) {
+                anotar(String(p.uid_solicitud ?? '').trim(), String(p.uid_taller ?? '').trim())
+            }
+            for (const s of solicitudes) {
+                anotar(s.id, String(s.uid_taller ?? '').trim())
+            }
+            setNegociosPorSolicitud(negocios)
+            setCargado(true)
             setTodasPropuestas(propuestas)
         } catch (error) {
             console.error('Error al cargar solicitudes:', error)
@@ -704,6 +710,9 @@ const RequestList = ({
         const { from: fechaFromYmd, to: fechaToYmd } =
             creationRangeToYmd(creationDateRange)
         return dataSolicitudes.filter((s) => {
+            if (negocio.uid && !negociosPorSolicitud.get(s.id)?.has(negocio.uid)) {
+                return false
+            }
             if (filterCiudad) {
                 const labels = solicitudUbicacionLabels(
                     s,
@@ -732,6 +741,8 @@ const RequestList = ({
         urgenciaFilter,
         creationDateRange,
         estadosPorSolicitudId,
+        negocio.uid,
+        negociosPorSolicitud,
     ])
 
     const solicitudesTrasBusqueda = useMemo(() => {
@@ -1213,7 +1224,7 @@ const RequestList = ({
         setFilterCiudad('')
         setFilterCategoriaId('')
         setUrgenciaFilter('todos')
-        setRangoGuardado([null, null])
+        limpiarFechas()
     }
 
     const hayFiltrosToolbar =
@@ -1232,9 +1243,16 @@ const RequestList = ({
             return
         }
         setCurrentPage(1)
-    }, [filterCiudad, filterCategoriaId, urgenciaFilter, creationDateRange])
+    }, [filterCiudad, filterCategoriaId, urgenciaFilter, creationDateRange, negocio.uid])
 
     // Calcular el índice de inicio y fin para la paginación
+    // Si un filtro (también el de fechas, que se cambia desde otra pestaña)
+    // deja menos filas, no quedarse en una página vacía.
+    useEffect(() => {
+        const ultima = Math.max(1, Math.ceil(table.getRowModel().rows.length / rowsPerPage))
+        if (cargado && currentPage > ultima) setCurrentPage(1)
+    }, [cargado, currentPage, rowsPerPage, setCurrentPage, table.getRowModel().rows.length])
+
     const startIndex = (currentPage - 1) * rowsPerPage
     const endIndex = startIndex + rowsPerPage
     const filasPagina = table.getRowModel().rows.slice(startIndex, endIndex)
@@ -1246,6 +1264,9 @@ const RequestList = ({
     return (
         <>
             <div className="mb-6 flex min-w-0 items-end justify-between gap-3 pb-1">
+                {negocio.uid ? (
+                    <FiltroNegocio texto="Solo las solicitudes relacionadas con" nombre={negocio.nombre} onQuitar={negocio.quitar} />
+                ) : null}
                 <div className="flex min-w-0 flex-1 flex-nowrap items-end justify-end gap-x-2 overflow-x-auto pb-0.5">
                 <div className="flex w-[11.25rem] shrink-0 flex-col gap-0.5 sm:w-[12rem]">
                     <span className="text-[10px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs sm:normal-case sm:tracking-normal">
