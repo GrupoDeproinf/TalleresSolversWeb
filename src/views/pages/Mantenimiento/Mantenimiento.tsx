@@ -11,6 +11,7 @@ import Notification from '@/components/ui/Notification'
 import { backfillTalleresIndex } from '@/utils/talleresIndex'
 import { backfillServiceRatings } from '@/utils/serviceRatings'
 import { clearViewCache } from '@/utils/viewDataCache'
+import DatosPrueba from './DatosPrueba'
 
 type Tarea = {
     clave: 'indice' | 'calificaciones'
@@ -153,6 +154,7 @@ const Mantenimiento = () => {
                     </div>
                 ))}
             </div>
+            <DatosPrueba />
             <ConfirmDialog
                 isOpen={porConfirmar !== null}
                 type="warning"
