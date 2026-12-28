@@ -6,6 +6,14 @@ import { whatsappUrlDe } from '@/utils/whatsapp'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
 import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
+import {
+    PASOS_REGISTRO,
+    TOTAL_PASOS,
+    faltantesParaMostrar,
+    mensajeRegistroIncompleto,
+    pasoDe,
+    sinDatosDelNegocio,
+} from '@/utils/registroIncompleto'
 
 // Req. 005: talleres que empezaron el registro en la app y no lo terminaron.
 // La app informa el avance al servidor (colección RegistrosIncompletos); aquí
@@ -25,8 +33,6 @@ type Registro = {
     actualizadoEn?: unknown
 }
 
-const TOTAL_PASOS = 3
-
 const aFecha = (v: unknown): Date | null => {
     if (!v) return null
     const x = v as { toDate?: () => Date; seconds?: number }
@@ -45,19 +51,9 @@ const haceCuanto = (d: Date | null): string => {
     return `hace ${Math.round(h / 24)} días`
 }
 
-/** Enlace de WhatsApp con un mensaje que dice exactamente qué falta. */
-const enlaceWhatsApp = (r: Registro): string => {
-    const nombre = String(r.responsable || '').trim().split(' ')[0]
-    const faltan = (r.faltantes || []).slice(0, 6)
-    const texto =
-        `Hola${nombre ? ` ${nombre}` : ''}, te escribimos de Solvers. ` +
-        `Vimos que empezaste a registrar ${r.nombre ? `"${r.nombre}"` : 'tu taller'} y no lo terminaste. ` +
-        (faltan.length
-            ? `Solo te falta: ${faltan.join(', ')}. `
-            : 'Te falta muy poco para terminar. ') +
-        '¿Te ayudamos a completarlo?'
-    return whatsappUrlDe([r.whatsapp, r.phone], texto)
-}
+/** Enlace de WhatsApp con un mensaje corto según dónde se quedó. */
+const enlaceWhatsApp = (r: Registro): string =>
+    whatsappUrlDe([r.whatsapp, r.phone], mensajeRegistroIncompleto(r))
 
 const RegistrosIncompletos = () => {
     const [registros, setRegistros] = useState<Registro[]>([])
@@ -103,7 +99,7 @@ const RegistrosIncompletos = () => {
             {/* La lista se actualiza sola (onSnapshot): no hace falta botón. */}
             <EncabezadoApp
                 titulo="Registros incompletos"
-                subtitulo="Talleres que empezaron el registro en la app y no lo terminaron. Escríbeles por WhatsApp con lo que les falta. Cada registro sale de la lista cuando el taller lo completa, o a los 30 días."
+                subtitulo="Talleres que empezaron el registro en la app y no lo terminaron. Escríbeles por WhatsApp: el mensaje ya dice lo que les falta. Cada registro sale de la lista cuando el taller lo completa, o a los 30 días."
             />
 
             {error ? (
@@ -130,8 +126,9 @@ const RegistrosIncompletos = () => {
                         {ordenados.map((r) => {
                             const numero = String(r.whatsapp || r.phone || '')
                             const enlace = enlaceWhatsApp(r)
-                            const paso = Math.min(Math.max(Number(r.paso) || 1, 1), TOTAL_PASOS)
-                            const faltan = r.faltantes || []
+                            const paso = pasoDe(r.paso)
+                            const faltan = faltantesParaMostrar(r.paso, r.faltantes)
+                            const alEntrar = sinDatosDelNegocio(r.paso, r.faltantes)
                             return (
                                 <li
                                     key={r.id}
@@ -165,9 +162,14 @@ const RegistrosIncompletos = () => {
                                                 />
                                             </div>
                                             <span className="text-xs font-medium text-[#1F2344]">
-                                                Paso {paso} de {TOTAL_PASOS}
+                                                Paso {paso} de {TOTAL_PASOS} · {PASOS_REGISTRO[paso - 1]}
                                             </span>
                                         </div>
+                                        {alEntrar ? (
+                                            <p className="mt-1 text-xs text-[#5B6078]">
+                                                Último avance reportado: al empezar los datos del negocio. Puede que ya haya llenado algo.
+                                            </p>
+                                        ) : null}
                                         {faltan.length ? (
                                             <div className="mt-2 flex flex-wrap gap-1.5">
                                                 <span className="text-xs text-[#5B6078]">Le falta:</span>
@@ -233,12 +235,10 @@ const RegistrosIncompletos = () => {
                                             {r.nombre || '—'}
                                         </td>
                                         <td className="whitespace-nowrap px-4 py-3 text-gray-800">
-                                            Paso {r.paso || 1} de {TOTAL_PASOS}
+                                            Paso {pasoDe(r.paso)} de {TOTAL_PASOS} · {PASOS_REGISTRO[pasoDe(r.paso) - 1]}
                                         </td>
                                         <td className="px-4 py-3 text-gray-700">
-                                            {(r.faltantes || []).length
-                                                ? (r.faltantes || []).join(', ')
-                                                : '—'}
+                                            {faltantesParaMostrar(r.paso, r.faltantes).join(', ') || '—'}
                                         </td>
                                         <td className="whitespace-nowrap px-4 py-3 text-gray-700">
                                             {haceCuanto(
