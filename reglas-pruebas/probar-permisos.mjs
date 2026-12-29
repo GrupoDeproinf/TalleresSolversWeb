@@ -13,7 +13,7 @@ const env = await initializeTestEnvironment({
 
 const GRATIS = { uid: 'sg', nombre: 'GRATIS', monto: 0, status: 'Aprobado', cantidad_servicios: 3 }
 const PRO = { uid: 'sp', nombre: 'Plan Pro', monto: 25, status: 'Aprobado', cantidad_servicios: 10 }
-const CORTESIA = { uid: 'sc', nombre: 'Plan Pro', monto: 25, status: 'Aprobado', es_cortesia: true, vigencia: '30' }
+const CORTESIA = { uid: 'sc', nombre: 'Plan Pro', monto: 25, status: 'Aprobado', es_cortesia: true, vigencia: '30', cantidad_servicios: 10 }
 
 const sembrar = () => env.withSecurityRulesDisabled(async (c) => {
   const db = c.firestore()
@@ -40,6 +40,18 @@ const sembrar = () => env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(db, 'Usuarios/tPendiente'), { typeUser: 'Taller', status: 'En espera por aprobación', subscripcion_actual: { ...GRATIS, fecha_inicio: null, fecha_fin: null, pendiente_inicio: true } })
   await setDoc(doc(db, 'Subscripciones/sp'), { ...PRO, taller_uid: 'tPro', fecha_fin: Timestamp.fromMillis(Date.now() + 5 * 864e5) })
   await setDoc(doc(db, 'Categorias/c1'), { nombre: 'Frenos' })
+  // Plan cuyo registro tiene un cupo que no es número.
+  await setDoc(doc(db, 'Subscripciones/sMalo'), { uid: 'sMalo', nombre: 'Plan Pro', monto: 25, status: 'Aprobado', cantidad_servicios: 'muchos', taller_uid: 'tMalo' })
+  await setDoc(doc(db, 'Usuarios/tMalo'), { typeUser: 'Taller', status: 'Aprobado', subscripcion_actual: { uid: 'sMalo', nombre: 'Plan Pro', monto: 25, cantidad_servicios: '0' } })
+  // Plan cuyo registro existe pero no dice el cupo.
+  await setDoc(doc(db, 'Subscripciones/sSinCupo'), { uid: 'sSinCupo', nombre: 'Plan Pro', monto: 25, status: 'Aprobado', taller_uid: 'tSinCupo' })
+  await setDoc(doc(db, 'Usuarios/tSinCupo'), { typeUser: 'Taller', status: 'Aprobado', subscripcion_actual: { uid: 'sSinCupo', nombre: 'Plan Pro', monto: 25, cantidad_servicios: '1' } })
+  await setDoc(doc(db, 'Subscripciones/sCupoNulo'), { uid: 'sCupoNulo', nombre: 'Plan Pro', monto: 25, status: 'Aprobado', taller_uid: 'tCupoNulo', cantidad_servicios: null })
+  await setDoc(doc(db, 'Usuarios/tCupoNulo'), { typeUser: 'Taller', status: 'Aprobado', subscripcion_actual: { uid: 'sCupoNulo', nombre: 'Plan Pro', monto: 25, cantidad_servicios: '1' } })
+  // Ficha con plan sin uid (null).
+  await setDoc(doc(db, 'Usuarios/tSinUid'), { typeUser: 'Taller', status: 'Aprobado', subscripcion_actual: { uid: null, nombre: 'Plan Pro', monto: 25, cantidad_servicios: '1' } })
+  // Ficha vieja: su plan no tiene registro en Subscripciones. Le quedan 2 cupos.
+  await setDoc(doc(db, 'Usuarios/tViejo'), { typeUser: 'Taller', status: 'Aprobado', subscripcion_actual: { uid: 'noExiste', nombre: 'Plan Pro', monto: 25, cantidad_servicios: '2' } })
 })
 
 let fallas = 0
@@ -71,6 +83,11 @@ for (const [quien, uid, esAdmin] of ROLES) {
   await caso(`${quien}: fechas del registro del plan gratis`, () => updateDoc(doc(db(uid), 'Subscripciones/sg'), { fecha_inicio: ahora, fecha_fin: en(5), pendiente_inicio: false }), true)
   await caso(`${quien}: cambia el cupo de servicios de un plan de pago`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': '4' }), true)
   await caso(`${quien}: cambia el cupo de una cortesía`, () => updateDoc(doc(db(uid), 'Usuarios/tCortesia'), { 'subscripcion_actual.cantidad_servicios': '4' }), true)
+  await caso(`${quien}: deja el cupo igual al del plan (10)`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': 10 }), true)
+  await caso(`${quien}: baja el cupo a 0 (enciende servicios)`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': '0' }), true)
+  await caso(`${quien}: plan sin uid, suma un cupo`, () => updateDoc(doc(db(uid), 'Usuarios/tSinUid'), { 'subscripcion_actual.cantidad_servicios': '2' }), true)
+  await caso(`${quien}: pone el plan gratis con su cupo (3)`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { subscripcion_actual: { ...GRATIS, uid: 'sg', fecha_inicio: ahora, fecha_fin: en(5) } }), true)
+  await caso(`${quien}: ficha vieja, suma un cupo (apaga un servicio)`, () => updateDoc(doc(db(uid), 'Usuarios/tViejo'), { 'subscripcion_actual.cantidad_servicios': '3' }), true)
   await caso(`${quien}: edita datos de una ficha`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { nombre: 'Frenos Ya', metodos_pago: {} }), true)
   // Como assignFreePlanToNewTaller: plan gratis esperando la aprobación.
   const GRATIS_PENDIENTE = { ...GRATIS, fecha_inicio: null, fecha_fin: null, pendiente_inicio: true }
@@ -111,6 +128,19 @@ for (const [quien, uid, esAdmin] of ROLES) {
   await caso(`${quien}: ${si(esAdmin)}arranca un plan sin fecha de fin`, () => updateDoc(doc(db(uid), 'Usuarios/tPendiente'), { 'subscripcion_actual.fecha_inicio': ahora, 'subscripcion_actual.pendiente_inicio': false }), esAdmin)
   await caso(`${quien}: ${si(esAdmin)}arranca un plan por un año`, () => updateDoc(doc(db(uid), 'Usuarios/tPendiente'), { 'subscripcion_actual.fecha_inicio': ahora, 'subscripcion_actual.fecha_fin': en(365), 'subscripcion_actual.pendiente_inicio': false }), esAdmin)
   await caso(`${quien}: ${si(esAdmin)}pone el plan gratis sin fechas ni espera`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { subscripcion_actual: { ...GRATIS, uid: 'g4' } }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}deja más cupos que el plan (11 de 10)`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': '11' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone 999 cupos`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': 999 }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone más cupos en una cortesía`, () => updateDoc(doc(db(uid), 'Usuarios/tCortesia'), { 'subscripcion_actual.cantidad_servicios': '50' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone más cupos al plan gratis`, () => updateDoc(doc(db(uid), 'Usuarios/tGratis'), { 'subscripcion_actual.cantidad_servicios': '4' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}ficha vieja, suma 5 cupos`, () => updateDoc(doc(db(uid), 'Usuarios/tViejo'), { 'subscripcion_actual.cantidad_servicios': '7' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone un cupo negativo`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': '-999' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone un cupo decimal (10.9)`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': 10.9 }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone el plan gratis con 999 cupos`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { subscripcion_actual: { ...GRATIS, uid: 'sg', fecha_inicio: ahora, fecha_fin: en(5), cantidad_servicios: 999 } }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}registra el plan gratis con 999 cupos`, () => setDoc(doc(db(uid), 'Subscripciones/gratis999'), { ...GRATIS, vigencia: '5', taller_uid: 'tNuevo', fecha_inicio: ahora, fecha_fin: en(5), cantidad_servicios: 999 }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}cupo en una ficha con plan de cupo inválido`, () => updateDoc(doc(db(uid), 'Usuarios/tMalo'), { 'subscripcion_actual.cantidad_servicios': '1' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}cupo si el registro del plan no dice el cupo`, () => updateDoc(doc(db(uid), 'Usuarios/tSinCupo'), { 'subscripcion_actual.cantidad_servicios': '2' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}cupo si el registro del plan tiene cupo nulo`, () => updateDoc(doc(db(uid), 'Usuarios/tCupoNulo'), { 'subscripcion_actual.cantidad_servicios': '0' }), esAdmin)
+  await caso(`${quien}: ${si(esAdmin)}pone un cupo que no es número`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), { 'subscripcion_actual.cantidad_servicios': 'muchos' }), esAdmin)
   await caso(`${quien}: ${si(esAdmin)}arranca el registro sin fecha de fin`, () => updateDoc(doc(db(uid), 'Subscripciones/sg'), { fecha_inicio: ahora, pendiente_inicio: false }), esAdmin)
   await caso(`${quien}: NO reutiliza una cortesía vieja del mismo taller`, () => updateDoc(doc(db(uid), 'Usuarios/tCortesiaVieja'), { subscripcion_actual: { ...CORTESIA, uid: 'scVieja' } }), false)
   await caso(`${quien}: ${si(esAdmin)}borra un usuario`, () => deleteDoc(doc(db(uid), 'Usuarios/cliente')), esAdmin)
