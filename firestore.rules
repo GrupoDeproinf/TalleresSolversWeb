@@ -96,6 +96,18 @@ service cloud.firestore {
       return request.resource.data.get(campo, null) != resource.data.get(campo, null);
     }
 
+    // Marca de «dato de prueba» (Mantenimiento): oculta el registro en el
+    // panel. Solo la pone o la quita el administrador.
+    function camposPrueba() {
+      return ['es_prueba', 'es_prueba_en', 'es_prueba_por'];
+    }
+    function traeMarcaPrueba() {
+      return request.resource.data.keys().hasAny(camposPrueba());
+    }
+    function cambiaMarcaPrueba() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(camposPrueba());
+    }
+
     // Plan actual de una ficha; {} si no tiene.
     function plan(d) {
       return d.get('subscripcion_actual', null) == null ? {} : d.subscripcion_actual;
@@ -243,12 +255,14 @@ service cloud.firestore {
       allow create: if (esAdmin()
           && cortesiaNuevaRespaldada(id, {}, plan(request.resource.data)))
         || (esPersonalNoAdmin()
+          && !traeMarcaPrueba()
           && request.resource.data.get('typeUser', '') in tiposNoPersonal()
           && (plan(request.resource.data).size() == 0 || esPlanGratis(plan(request.resource.data))));
       // Las fichas del personal (rol, estado…) solo las cambia el administrador.
       allow update: if (esAdmin()
           && cortesiaNuevaRespaldada(id, plan(resource.data), plan(request.resource.data)))
         || (esPersonalNoAdmin()
+          && !cambiaMarcaPrueba()
           && !(resource.data.get('typeUser', '') in tiposPersonal())
           && (!cambia('typeUser') || request.resource.data.get('typeUser', '') in tiposNoPersonal())
           && (plan(request.resource.data) == plan(resource.data)
@@ -296,7 +310,9 @@ service cloud.firestore {
     // ── Lo que el personal edita a diario ───────────────────────────────────
     match /Servicios/{id} {
       allow read: if esPersonal();
-      allow write: if esPersonal();
+      allow create: if esAdmin() || (esPersonal() && !traeMarcaPrueba());
+      allow update: if esAdmin() || (esPersonal() && !cambiaMarcaPrueba());
+      allow delete: if esPersonal();
       // Subcolecciones (al menos un nivel: {sub=**} solo también cubriría el
       // documento padre en rules_version 2).
       match /{subcoleccion}/{sub=**} {

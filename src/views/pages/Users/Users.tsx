@@ -78,6 +78,7 @@ import {
 import useEstadoRecordado from '@/utils/hooks/useEstadoRecordado'
 import SelectorVista, { type Vista } from '@/components/shared/SelectorVista'
 import EncabezadoApp from '@/components/shared/EncabezadoApp'
+import { esDePrueba } from '@/utils/datosPrueba'
 
 type Person = {
     nombre?: string
@@ -610,6 +611,7 @@ const Users = ({ grupo }: { grupo?: GrupoUsuarios } = {}) => {
 
             querySnapshot.forEach((docSnap) => {
                 const userData = docSnap.data() as Person
+                if (esDePrueba(userData)) return
                 if (
                     userData.typeUser === 'Cliente' ||
                     userData.typeUser === 'Certificador' ||

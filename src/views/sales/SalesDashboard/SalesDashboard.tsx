@@ -1,3 +1,4 @@
+import { esDePrueba } from '@/utils/datosPrueba'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
     collection,
@@ -366,6 +367,8 @@ const buildDashboardData = (
     usersSnapshot.forEach((doc) => {
         const data = doc.data()
         const dataRecord = data as Record<string, unknown>
+        // Cuentas marcadas como de prueba (Mantenimiento): no cuentan.
+        if (esDePrueba(dataRecord)) return
         const normalizedTypeUser = String(data.typeUser || '')
             .replace(/\s+/g, ' ')
             .trim()
@@ -506,7 +509,7 @@ const buildDashboardData = (
     const suscripcionesActualesPorPlan: Record<string, number> = {}
     usersSnapshot.forEach((doc) => {
         const data = doc.data() as Record<string, unknown>
-        if (data.typeUser !== 'Taller' || data.status === 'Eliminado') return
+        if (data.typeUser !== 'Taller' || data.status === 'Eliminado' || esDePrueba(data)) return
         const actual = data.subscripcion_actual as { nombre?: unknown } | undefined
         // Solo los cuatro planes del panel, así el total es igual a la suma
         // de las barras y a la tabla Planes.
@@ -684,7 +687,9 @@ const SalesDashboard = () => {
 
             // Itera por cada servicio y carga las calificaciones
             await Promise.all(
-                serviciosSnapshot.docs.map(async (doc) => {
+                serviciosSnapshot.docs
+                    .filter((d) => !esDePrueba(d.data()))
+                    .map(async (doc) => {
                     const servicioData = doc.data();
                     const uid_servicio = doc.id;
 
@@ -798,8 +803,14 @@ const SalesDashboard = () => {
                 { nombre: string; image_perfil?: string; typeUser?: string }
             >()
 
+            // Cuentas marcadas como de prueba: ni ellas ni sus propuestas cuentan.
+            const cuentasDePrueba = new Set<string>()
             usuariosSnapshot.forEach((userDoc) => {
                 const userData = userDoc.data()
+                if (esDePrueba(userData)) {
+                    cuentasDePrueba.add(userDoc.id)
+                    return
+                }
                 usuariosInfo.set(userDoc.id, {
                     nombre:
                         (userData.nombre as string) ||
@@ -818,6 +829,14 @@ const SalesDashboard = () => {
             const fechaInicioTalleres = getStartDateFromMonths(talleresPeriodoMeses)
 
             propuestasSnapshot.forEach((proposalDoc) => {
+                const crudo = proposalDoc.data() as Record<string, unknown>
+                if (
+                    esDePrueba(crudo) ||
+                    cuentasDePrueba.has(String(crudo.uid_usuario || '')) ||
+                    cuentasDePrueba.has(String(crudo.uid_taller || ''))
+                ) {
+                    return
+                }
                 const proposalData = proposalDoc.data() as {
                     uid_usuario?: string
                     uid_taller?: string
@@ -937,6 +956,7 @@ const SalesDashboard = () => {
             let totalResponseTimeMs = 0
 
             propuestasSnapshot.forEach((propuestaDoc) => {
+                if (esDePrueba(propuestaDoc.data())) return
                 const propuestaData = propuestaDoc.data() as {
                     fecha_propuesta?: FirestoreTimestampLike
                     fecha_aceptada?: FirestoreTimestampLike
@@ -1169,6 +1189,7 @@ const columns: ColumnDef<{
                 const views: EngagementViewEvent[] = []
                 vSnap.forEach((d) => {
                     const x = d.data() as Record<string, unknown>
+                    if (esDePrueba(x)) return
                     const usuario =
                         x.usuario && typeof x.usuario === 'object'
                             ? (x.usuario as Record<string, unknown>)

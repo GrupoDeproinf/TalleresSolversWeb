@@ -1,3 +1,4 @@
+import { esDePrueba } from '@/utils/datosPrueba'
 // Pendientes del administrador: lo que hay que atender hoy.
 //
 // Lo usan la portada «Hoy» y los contadores del menú. Una sola escucha de
@@ -114,6 +115,7 @@ export const registrosDesdeDocs = (
     docs: Array<{ id: string; data: () => Record<string, unknown> }>,
 ): RegistroSinTerminar[] =>
     docs
+        .filter((d) => !esDePrueba(d.data()))
         .map((d) => {
             const x = d.data() || {}
             const paso = Number(x.paso)
@@ -151,7 +153,7 @@ export const calcularPendientes = (
     usuarios.forEach((d) => {
         const data = d.data() as Record<string, unknown>
         const tipo = String(data.typeUser || '').trim().toLowerCase()
-        if (tipo !== 'taller' || isTallerUsuarioEliminado(data.status)) return
+        if (tipo !== 'taller' || isTallerUsuarioEliminado(data.status) || esDePrueba(data)) return
         const nombreNegocio = texto(data.nombre || data.nombre_taller) || 'Sin nombre'
         nombres.set(d.id, nombreNegocio)
         if (enEsperaDeAprobacion(data.status)) {

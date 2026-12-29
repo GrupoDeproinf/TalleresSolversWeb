@@ -2,7 +2,7 @@
 // El administrador puede todo; Certificador y Soporte, lo que hacen a diario
 // en el panel, pero no validar pagos, dar cortesías ni crear personal.
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, Timestamp, writeBatch } from 'firebase/firestore'
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, Timestamp, writeBatch, deleteField } from 'firebase/firestore'
 import fs from 'node:fs'
 
 const dir = process.argv[2]
@@ -32,6 +32,8 @@ const sembrar = () => env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(db, 'Subscripciones/sc'), { ...CORTESIA, taller_uid: 'tCortesia', cortesia: { motivo: 'acuerdo', otorgado_por_uid: 'adm' } })
   await setDoc(doc(db, 'Subscripciones/sg'), { ...GRATIS, taller_uid: 'tGratis', pendiente_inicio: true })
   await setDoc(doc(db, 'Servicios/sv1'), { uid_taller: 'tGratis', estatus: true })
+  await setDoc(doc(db, 'Usuarios/tMarcado'), { typeUser: 'Taller', status: 'En espera por aprobación', es_prueba: true })
+  await setDoc(doc(db, 'Servicios/svMarcado0'), { uid_taller: 'tMarcado', estatus: true, es_prueba: true })
   await setDoc(doc(db, 'Planes/p1'), { nombre: 'Plan Pro', monto: 25 })
   // Taller que tuvo una cortesía (dada por adm y por admViejo) y hoy tiene el gratis.
   await setDoc(doc(db, 'Usuarios/tCortesiaVieja'), { typeUser: 'Taller', status: 'Aprobado', subscripcion_actual: GRATIS })
@@ -75,6 +77,31 @@ const ROLES = [
 
 for (const [quien, uid, esAdmin] of ROLES) {
   const si = (b) => (b ? '' : 'NO ')
+  // Mantenimiento › Datos de prueba: el administrador marca y desmarca.
+  if (esAdmin) {
+    const marca = { es_prueba: true, es_prueba_en: ahora, es_prueba_por: uid }
+    const sinMarca = { es_prueba: deleteField(), es_prueba_en: deleteField(), es_prueba_por: deleteField() }
+    await caso(`${quien}: marca como prueba un taller con cortesía`, () => updateDoc(doc(db(uid), 'Usuarios/tCortesia'), marca), true)
+    await caso(`${quien}: quita la marca de prueba del taller`, () => updateDoc(doc(db(uid), 'Usuarios/tCortesia'), sinMarca), true)
+    await caso(`${quien}: marca como prueba un cliente`, () => updateDoc(doc(db(uid), 'Usuarios/cliente'), marca), true)
+    await caso(`${quien}: marca como prueba el registro de una cortesía`, () => updateDoc(doc(db(uid), 'Subscripciones/sc'), marca), true)
+    await caso(`${quien}: marca como prueba un servicio`, () => updateDoc(doc(db(uid), 'Servicios/sv1'), marca), true)
+    await caso(`${quien}: marca como prueba una solicitud`, () => setDoc(doc(db(uid), 'Solicitudes/sol1'), marca, { merge: true }), true)
+  } else {
+    const marca = { es_prueba: true }
+    await caso(`${quien}: NO marca como prueba un taller`, () => updateDoc(doc(db(uid), 'Usuarios/tPro'), marca), false)
+    await caso(`${quien}: NO marca como prueba un cliente`, () => updateDoc(doc(db(uid), 'Usuarios/cliente'), marca), false)
+    await caso(`${quien}: NO pone la fecha de la marca`, () => updateDoc(doc(db(uid), 'Usuarios/cliente'), { es_prueba_en: ahora }), false)
+    await caso(`${quien}: NO quita la marca de un taller marcado`, () => updateDoc(doc(db(uid), 'Usuarios/tMarcado'), { es_prueba: deleteField() }), false)
+    await caso(`${quien}: NO crea un taller ya marcado`, () => setDoc(doc(db(uid), 'Usuarios/tNuevoMarcado'), { typeUser: 'Taller', status: 'En espera por aprobación', es_prueba: true }), false)
+    await caso(`${quien}: NO marca como prueba un servicio`, () => updateDoc(doc(db(uid), 'Servicios/sv1'), marca), false)
+    await caso(`${quien}: NO crea un servicio ya marcado`, () => setDoc(doc(db(uid), 'Servicios/svMarcado'), { uid_taller: 'tGratis', estatus: false, es_prueba: true }), false)
+    await caso(`${quien}: NO quita la marca de un servicio`, () => updateDoc(doc(db(uid), 'Servicios/svMarcado0'), { es_prueba: deleteField() }), false)
+  }
+  if (!esAdmin) {
+    await caso(`${quien}: edita un taller marcado sin tocar la marca`, () => updateDoc(doc(db(uid), 'Usuarios/tMarcado'), { status: 'Aprobado', motivoRechazo: '' }), true)
+    await caso(`${quien}: apaga un servicio marcado sin tocar la marca`, () => updateDoc(doc(db(uid), 'Servicios/svMarcado0'), { estatus: false }), true)
+  }
   // Lo que todo el personal sigue haciendo
   await caso(`${quien}: lee usuarios y pagos`, () => Promise.all([getDocs(collection(db(uid), 'Usuarios')), getDocs(collection(db(uid), 'Subscripciones'))]), true)
   await caso(`${quien}: aprueba un taller`, () => updateDoc(doc(db(uid), 'Usuarios/tNuevo'), { status: 'Aprobado', motivoRechazo: '' }), true)
@@ -170,6 +197,9 @@ for (const [quien, uid] of [['taller', 'tGratis'], ['cliente', 'cliente']]) {
   await caso(`${quien}: NO se pone una cortesía`, () => updateDoc(doc(db(uid), `Usuarios/${uid}`), { subscripcion_actual: CORTESIA }), false)
   await caso(`${quien}: NO crea un pago aprobado`, () => setDoc(doc(db(uid), 'Subscripciones/x'), { status: 'Aprobado', monto: 0 }), false)
   await caso(`${quien}: NO enciende servicios`, () => updateDoc(doc(db(uid), 'Servicios/sv1'), { estatus: true }), false)
+  await caso(`${quien}: NO se marca como prueba`, () => updateDoc(doc(db(uid), `Usuarios/${uid}`), { es_prueba: true }), false)
+  await caso(`${quien}: NO marca como prueba un servicio`, () => updateDoc(doc(db(uid), 'Servicios/sv1'), { es_prueba: true }), false)
+  await caso(`${quien}: NO marca como prueba una solicitud`, () => setDoc(doc(db(uid), 'Solicitudes/sol2'), { es_prueba: true }), false)
 }
 
 await env.cleanup()

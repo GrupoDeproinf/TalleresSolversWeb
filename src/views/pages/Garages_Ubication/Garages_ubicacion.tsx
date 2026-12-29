@@ -1,3 +1,4 @@
+import { esDePrueba } from '@/utils/datosPrueba'
 import PanelNegocio from '@/views/pages/Garages/PanelNegocio'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { collection, getDocs, Timestamp } from 'firebase/firestore'
@@ -107,6 +108,7 @@ const UbicationGarages = () => {
             const tallerCategorias = new Map<string, Set<string>>()
             serviciosSnap.docs.forEach((sDoc) => {
                 const d = sDoc.data() as Record<string, unknown>
+                if (esDePrueba(d)) return
                 const uidTaller = String(d.uid_taller || '').trim()
                 const uidCat = String(d.uid_categoria || '').trim()
                 if (!uidTaller || !uidCat) return
@@ -127,7 +129,7 @@ const UbicationGarages = () => {
                 if (typeNorm !== 'taller') return
 
                 const statusRaw = String(data.status || '').trim()
-                if (statusRaw === 'Eliminado') return
+                if (statusRaw === 'Eliminado' || esDePrueba(data)) return
 
                 const coords = readUbicacionCoords(data)
                 if (!coords) return
