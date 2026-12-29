@@ -143,27 +143,67 @@ service cloud.firestore {
         && p.fecha_fin <= request.time + duration.value(31, 'd');
     }
 
+    // El cupo de un plan gratis puesto por Certificador/Soporte no pasa del
+    // que trae el plan gratis (si el plan lo dice).
+    function cupoGratis(p) {
+      return planGratis().get('cantidad_servicios', null) == null
+        || (entero(p.get('cantidad_servicios', 0)) >= 0
+          && entero(p.get('cantidad_servicios', 0)) <= entero(planGratis().cantidad_servicios));
+    }
+
     function esPlanGratis(p) {
       return !esCortesia(p)
         && !('cortesia' in p)
         && p.get('nombre', '') == planGratis().get('nombre', '')
         && gratis(p.get('monto', null))
-        && finRazonable(p);
+        && finRazonable(p)
+        && cupoGratis(p);
     }
 
     // ── Usuarios ────────────────────────────────────────────────────────────
     // Certificador/Soporte pueden, en el plan de una ficha:
     //  · ponerle el plan gratis (si el actual no es una cortesía);
-    //  · en el mismo plan, cambiar solo el cupo de servicios o el comprobante;
+    //  · en el mismo plan, cambiar solo el cupo de servicios (sin pasar el del
+    //    plan) o el comprobante;
     //  · arrancar un plan que espera la aprobación del taller (fechas).
     function cambiosDelPlan(antes, despues) {
       return despues.diff(antes).affectedKeys();
     }
 
+    // Cupo de servicios: un entero de 0 en adelante, como 3 o '3'. Cualquier
+    // otra cosa (negativo, decimal, texto) vale -1: no es un cupo válido.
+    function entero(v) {
+      return v is int ? (v >= 0 ? v : -1)
+        : (v is float ? (v >= 0 && v == math.floor(v) && v < 1000000 ? int(v) : -1)
+          : (v is string && v.trim().matches('^[0-9]{1,6}$') ? int(v.trim()) : -1));
+    }
+
+    // En la ficha, cantidad_servicios son los cupos que le QUEDAN al taller
+    // (el panel los recalcula al aprobar, renovar o encender/apagar un
+    // servicio). Certificador/Soporte no pueden dejar más de los que trae el
+    // plan (su registro en Subscripciones). Si ese registro no existe (fichas
+    // viejas), solo pueden sumar uno: apagar un servicio. Si existe pero no
+    // dice un cupo válido, no pueden cambiarlo (lo arregla el administrador).
+    function techoCupo(antes) {
+      let id = antes.get('uid', null);
+      let ruta = /databases/$(database)/documents/Subscripciones/$(id is string && id.size() > 0 ? id : '-');
+      return exists(ruta)
+        ? entero(get(ruta).data.get('cantidad_servicios', null))
+        : (entero(antes.get('cantidad_servicios', 0)) < 0 ? -1 : entero(antes.get('cantidad_servicios', 0)) + 1);
+    }
+
+    function cupoRazonable(antes, despues) {
+      return !('cantidad_servicios' in cambiosDelPlan(antes, despues))
+        || (entero(despues.get('cantidad_servicios', 0)) >= 0
+          && techoCupo(antes) >= 0
+          && entero(despues.get('cantidad_servicios', 0)) <= techoCupo(antes));
+    }
+
     function planPermitidoNoAdmin(antes, despues) {
       return (!esCortesia(antes) && esPlanGratis(despues))
         || (despues.get('uid', null) == antes.get('uid', null)
-          && (cambiosDelPlan(antes, despues).hasOnly(['cantidad_servicios', 'pago_reportado', 'comprobante_pago'])
+          && ((cambiosDelPlan(antes, despues).hasOnly(['cantidad_servicios', 'pago_reportado', 'comprobante_pago'])
+              && cupoRazonable(antes, despues))
             || (antes.get('pendiente_inicio', false) == true
               && despues.get('pendiente_inicio', true) == false
               && cambiosDelPlan(antes, despues).hasOnly(['fecha_inicio', 'fecha_fin', 'pendiente_inicio'])
