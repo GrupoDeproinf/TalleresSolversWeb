@@ -172,10 +172,14 @@ service cloud.firestore {
 
     // Cupo de servicios: un entero de 0 en adelante, como 3 o '3'. Cualquier
     // otra cosa (negativo, decimal, texto) vale -1: no es un cupo válido.
+    // Todo se pasa a texto primero (3, 3.0 y '3' quedan como '3' o '3.0'):
+    // la consola de Firebase no acepta tratar la misma variable como número
+    // y como texto en una sola expresión.
     function entero(v) {
-      return v is int ? (v >= 0 ? v : -1)
-        : (v is float ? (v >= 0 && v == math.floor(v) && v < 1000000 ? int(v) : -1)
-          : (v is string && v.trim().matches('^[0-9]{1,6}$') ? int(v.trim()) : -1));
+      return textoEntero(string(v).trim());
+    }
+    function textoEntero(s) {
+      return s.matches('^[0-9]{1,6}([.]0+)?$') ? int(s.split('[.]')[0]) : -1;
     }
 
     // En la ficha, cantidad_servicios son los cupos que le QUEDAN al taller
