@@ -1,3 +1,4 @@
+import { esDePrueba } from '@/utils/datosPrueba'
 import { useEffect, useMemo, useState } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { FaWhatsapp } from 'react-icons/fa'
@@ -72,7 +73,9 @@ const RegistrosIncompletos = () => {
             collection(db, 'RegistrosIncompletos'),
             (snap) => {
                 setRegistros(
-                    snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) })),
+                    snap.docs
+                        .filter((d) => !esDePrueba(d.data()))
+                        .map((d) => ({ id: d.id, ...(d.data() as object) })),
                 )
                 setCargando(false)
             },

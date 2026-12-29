@@ -1,3 +1,4 @@
+import { esDePrueba } from '@/utils/datosPrueba'
 // Embudo de talleres (idea revisada en 21st.dev, hecha con el estilo del
 // panel): cuántos negocios llegan a cada paso y cuántos se quedan en el
 // camino. Cada barra es tan ancha como su cantidad frente a la primera.
@@ -50,12 +51,16 @@ const EmbudoTalleres = () => {
                 } catch (e) {
                     console.warn('Embudo: no se pudieron contar los registros sin terminar', e)
                 }
-                const talleres: TallerParaEmbudo[] = talleresSnap.docs.map((d) => ({
+                // Los negocios marcados como de prueba (Mantenimiento) no cuentan.
+                const talleres: TallerParaEmbudo[] = talleresSnap.docs
+                    .filter((d) => !esDePrueba(d.data()))
+                    .map((d) => ({
                     uid: d.id,
                     ...(d.data() as Omit<TallerParaEmbudo, 'uid'>),
                 }))
                 const uidsConServicio = new Set<string>()
                 serviciosSnap.forEach((d) => {
+                    if (esDePrueba(d.data())) return
                     const uid = String((d.data() as { uid_taller?: unknown }).uid_taller ?? '').trim()
                     if (uid) uidsConServicio.add(uid)
                 })

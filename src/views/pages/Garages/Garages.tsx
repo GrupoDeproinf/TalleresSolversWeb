@@ -1,3 +1,4 @@
+import { CAMPO_PRUEBA, esDePrueba } from '@/utils/datosPrueba'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Pagination from '@/components/ui/Pagination'
 import Table from '@/components/ui/Table'
@@ -767,11 +768,35 @@ const Garages = () => {
             )
         }
 
+        // El índice no copia la marca de prueba: se leen aparte las cuentas
+        // marcadas en Mantenimiento (pocas) para ocultarlas.
+        const cuentasDePrueba = new Set<string>()
+        try {
+            const marcadas = await getDocs(
+                query(collection(db, 'Usuarios'), where(CAMPO_PRUEBA, '==', true)),
+            )
+            marcadas.forEach((d) => cuentasDePrueba.add(d.id))
+        } catch (error) {
+            console.warn('No se pudieron leer las cuentas de prueba:', error)
+            toast.push(
+                <Notification title="Aviso" type="warning">
+                    No se pudo saber qué negocios están marcados como prueba: puede que aparezca alguno.
+                </Notification>,
+            )
+        }
+
         const talleres: Garage[] = []
         const hoy = new Date()
 
         querySnapshot.forEach((doc) => {
             const garageData = doc.data() as Garage
+            if (
+                cuentasDePrueba.has(doc.id) ||
+                cuentasDePrueba.has(String(garageData.uid || '')) ||
+                esDePrueba(garageData)
+            ) {
+                return
+            }
             if (garageData.typeUser === 'Taller') {
                 // Un certificador solo debe visualizar solicitudes pendientes de aprobación.
                 if (

@@ -1,6 +1,7 @@
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '@/configs/firebaseAssets.config'
 import { collectActiveTallerDocIdsFromUsersSnapshot } from '@/utils/activeTallerSubscriptionGuards'
+import { esDePrueba } from '@/utils/datosPrueba'
 
 /**
  * Negocios que se muestran en el panel: los talleres que existen en
@@ -26,11 +27,15 @@ export function tallerDeRegistro(registro: unknown): string {
     return ''
 }
 
-/** Sin negocio asociado (p. ej. una solicitud sin asignar) se muestra igual. */
+/**
+ * Sin negocio asociado (p. ej. una solicitud sin asignar) se muestra igual.
+ * Un registro marcado como de prueba no se muestra.
+ */
 export function esDeTallerActivo(
     registro: unknown,
     activos: Set<string>,
 ): boolean {
+    if (esDePrueba(registro)) return false
     const uid = tallerDeRegistro(registro)
     return uid === '' || activos.has(uid)
 }

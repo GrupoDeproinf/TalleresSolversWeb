@@ -1,3 +1,4 @@
+import { esDePrueba } from '@/utils/datosPrueba'
 // Búsqueda rápida del panel (rediseño, fase 5). Reemplaza el buscador de la
 // plantilla, que buscaba en datos de demostración. Con Ctrl+K (⌘K en Mac) o
 // el botón de la cabecera se busca un negocio, conductor o persona del equipo
@@ -68,6 +69,7 @@ const BuscadorRapido = () => {
             .then((snap) => {
                 const lista: Resultado[] = []
                 snap.forEach((d) => {
+                    if (esDePrueba(d.data())) return
                     const r = resultadoDeFicha(d.id, d.data() as Record<string, unknown>)
                     if (r) lista.push(r)
                 })

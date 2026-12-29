@@ -1,7 +1,17 @@
 // Detección de datos de prueba (solo lectura). Recorre los campos de texto de
 // cada documento y marca los que parecen de prueba: «Test Negocios»,
 // «cliente_test123», «Probando servicio desde admin», correos de ejemplo…
-// No borra ni cambia nada: el resultado es una lista para que el dueño decida.
+// La búsqueda no borra ni cambia nada: el resultado es una lista para que el
+// dueño decida. Lo que el administrador marca como prueba lleva `es_prueba:
+// true` y el panel lo oculta (sin borrarlo); la marca se quita en Mantenimiento.
+
+/** Campo con el que se marca un registro como de prueba. */
+export const CAMPO_PRUEBA = 'es_prueba'
+
+/** ¿El administrador marcó este registro como de prueba? */
+export function esDePrueba(data: unknown): boolean {
+    return (data as Record<string, unknown> | null | undefined)?.[CAMPO_PRUEBA] === true
+}
 
 export type Coincidencia = { campo: string; valor: string; motivo: string }
 
@@ -15,6 +25,8 @@ export type Candidato = {
     /** Por qué se marcó: palabras de prueba o pertenecer a una cuenta de prueba. */
     motivos: string[]
     coincidencias: Coincidencia[]
+    /** Ya está marcado como de prueba (`es_prueba: true`). */
+    marcado: boolean
 }
 
 // Palabras que delatan una prueba. «test» va con borde para no marcar
@@ -86,14 +98,20 @@ export function detectarDatosPrueba(docs: Documento[]): Candidato[] {
         // El id del documento también cuenta (p. ej. «cliente_test123»).
         const enId = buscarEnDocumento({ ID: d.id })
         c.push(...enId)
-        if (!c.length) continue
+        const marcado = esDePrueba(d.data)
+        // Lo ya marcado sale siempre, aunque su texto ya no lo delate, para
+        // poder quitarle la marca.
+        if (!c.length && !marcado) continue
         porClave.set(clave(d), {
             coleccion: d.coleccion,
             id: d.id,
             tipo: 'directa',
             etiqueta: etiquetaDe(d.data, d.id),
-            motivos: Array.from(new Set(c.map((x) => x.motivo))),
+            motivos: c.length
+                ? Array.from(new Set(c.map((x) => x.motivo)))
+                : ['marcado como prueba'],
             coincidencias: c,
+            marcado,
         })
     }
 
@@ -101,6 +119,7 @@ export function detectarDatosPrueba(docs: Documento[]): Candidato[] {
     for (const c of porClave.values()) {
         if (c.coleccion === 'Usuarios') cuentas.set(c.id, c.etiqueta)
     }
+    const marcadoPorClave = new Map(docs.map((d) => [clave(d), esDePrueba(d.data)]))
     if (cuentas.size) {
         for (const d of docs) {
             if (d.coleccion === 'Usuarios') continue
@@ -110,7 +129,12 @@ export function detectarDatosPrueba(docs: Documento[]): Candidato[] {
                 const k = clave(d)
                 const prev = porClave.get(k)
                 if (prev) {
-                    if (!prev.motivos.includes(motivo)) prev.motivos.push(motivo)
+                    // Solo estaba por su marca: lo que lo explica es la relación.
+                    if (!prev.coincidencias.length) {
+                        prev.tipo = 'relacionada'
+                        prev.motivos = [motivo]
+                        prev.coincidencias = [{ campo, valor, motivo }]
+                    } else if (!prev.motivos.includes(motivo)) prev.motivos.push(motivo)
                 } else {
                     porClave.set(k, {
                         coleccion: d.coleccion,
@@ -119,6 +143,7 @@ export function detectarDatosPrueba(docs: Documento[]): Candidato[] {
                         etiqueta: etiquetaDe(d.data, d.id),
                         motivos: [motivo],
                         coincidencias: [{ campo, valor, motivo }],
+                        marcado: marcadoPorClave.get(k) ?? false,
                     })
                 }
                 break

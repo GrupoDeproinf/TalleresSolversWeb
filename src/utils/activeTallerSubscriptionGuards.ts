@@ -1,4 +1,5 @@
 import type { DocumentData, QuerySnapshot } from 'firebase/firestore'
+import { esDePrueba } from '@/utils/datosPrueba'
 
 /** `Usuarios` typeUser taller con `status` "Eliminado" no entra en métricas ni listados de suscripciones. */
 export function isTallerUsuarioEliminado(status: unknown): boolean {
@@ -32,6 +33,11 @@ export function collectActiveTallerDocIdsFromUsersSnapshot(
         }
         const record = data as Record<string, unknown>
         if (isTallerUsuarioEliminado(record.status ?? data.status)) {
+            return
+        }
+        // Un negocio marcado como de prueba (Mantenimiento) se trata como si
+        // no estuviera: sus servicios, pagos, contactos y reseñas se ocultan.
+        if (esDePrueba(record)) {
             return
         }
         ids.add(docSnap.id)
